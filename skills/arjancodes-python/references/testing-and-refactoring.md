@@ -1,0 +1,31 @@
+# Testing and refactoring
+
+## Use when
+
+Open this guide when a change touches old behavior that is poorly understood, a test needs a clean boundary around a database or HTTP service, or a large function has become hard to modify. ArjanCodes' refactoring sequence begins with understanding the domain and dependencies, choosing a measurable goal, adding tests, changing small pieces, and checking whether the goal was met. That is more useful than applying a pattern because a class looks untidy. [E101](https://arjancodes.com/blog/effective-strategies-for-refactoring-legacy-code/) (direct teaching; EC101–EC102)
+
+## Decide what to test
+
+First write down the **observable contract**: inputs, outputs, state changes, and meaningful failures. For old code, capture current behavior at the boundary before moving logic. The safety net may contain unit, integration, and performance checks; choose the smallest combination that exposes the risk of this particular edit. A payment rule change needs representative business cases. A database wiring change needs at least one path through the database boundary. A claimed speed improvement needs a repeatable baseline. ArjanCodes explicitly recommends tests before legacy refactoring and progress checks against the initial goal. [E101](https://arjancodes.com/blog/effective-strategies-for-refactoring-legacy-code/) (direct teaching; EC102)
+
+Use a **named example** for a known business case and a **property** when the rule should hold across a broad input space. For example, an invoice allocator might require `sum(allocated cents) == original cents` for every nonnegative total and valid split count. That property is independent of the implementation, unlike asserting that the function returns the value it just computed. ArjanCodes presents generated-input property testing as a complement to conventional example tests and stresses that the stated property must be clear. [E103](https://www.arjancodes.com/blog/how-to-use-property-based-testing-in-python-with-hypothesis/) (direct teaching; EC104)
+
+## Put a seam at the effect
+
+If a service creates its own HTTP client, database connection, clock, or queue, tests have to patch global construction or perform the real effect. Supply the collaborator at construction or at the method that needs it. In ArjanCodes' weather example, the entry point creates an HTTP client while `WeatherService` accepts it as a constructor argument. The associated test injects a mocked response and verifies a temperature without calling the network. [E104](https://arjancodes.com/blog/python-dependency-injection-best-practices/) [E105](https://github.com/ArjanCodes/examples/blob/be939a5cfa5f970a98a4658756d86cbe70e417a9/2025/testtips/weather_refactor.py) [E106](https://github.com/ArjanCodes/examples/blob/be939a5cfa5f970a98a4658756d86cbe70e417a9/2025/testtips/tests/test_weather_refactor.py) (synthesis; EC105)
+
+A small in-memory fake is useful when the service's result depends on several meaningful states; a mock is useful when one external interaction itself is the contract. Assert on the result or state first. Avoid making every internal call order a test requirement, since that can freeze an implementation you intend to refactor. This fake-versus-mock rule is our practical extension from ArjanCodes' injection guidance and example, not a quoted policy. [E104](https://arjancodes.com/blog/python-dependency-injection-best-practices/) [E106](https://github.com/ArjanCodes/examples/blob/be939a5cfa5f970a98a4658756d86cbe70e417a9/2025/testtips/tests/test_weather_refactor.py) (application; EC107)
+
+For web applications, reserve a few tests for the actual request/response boundary. An ArjanCodes FastAPI example replaces a service provider in a test and checks that a created user can then be fetched through HTTP. It illustrates the value of dependency overrides, while its global override and setup should not be mistaken for a complete isolation recipe. [E107](https://github.com/ArjanCodes/examples/blob/be939a5cfa5f970a98a4658756d86cbe70e417a9/2025/project/tests/api/v1/test_user.py) (synthesis; EC108)
+
+## Choose the edit
+
+Treat code smells as questions. A god object may hide several responsibilities; duplicated behavior may deserve one shared operation; a long method may combine orchestration and rules; unnamed constants hide a policy; deep nesting may become clear with guards. ArjanCodes demonstrates these cases, but the signal is the **cost of changing or testing the code**, not a numeric size threshold. [E102](https://arjancodes.com/blog/best-practices-for-eliminating-python-code-smells/) (direct teaching; EC103)
+
+Suppose `renew_subscription()` reads a card, computes a grace period, writes an invoice, and emails a receipt. Before splitting it, test an expired-card outcome and a successful renewal at the public entry point. Then extract the pure grace-period calculation, inject payment and mail collaborators, and keep one end-to-end check through the real persistence adapter. Each step should preserve the contract. If the goal is easier policy changes, judge success by whether a new grace-period rule can be added without editing payment or delivery code. This is an original application of the sequence above. [E101](https://arjancodes.com/blog/effective-strategies-for-refactoring-legacy-code/) [E104](https://arjancodes.com/blog/python-dependency-injection-best-practices/) (application; EC102, EC105)
+
+## When not to apply; failure modes
+
+Do not add an interface for every function or refactor stable code solely to satisfy a smell catalogue. A local pure calculation may need only direct example tests. Property tests can confirm an incorrect property; mocks can pass while production wiring fails; a huge regression suite can be slow without testing the risky interaction. Dependency scopes also matter: a fake reused across tests can leak state just as a real singleton can. ArjanCodes explicitly calls out lifecycle and scope for injected dependencies. [E104](https://arjancodes.com/blog/python-dependency-injection-best-practices/) (direct teaching plus application; EC106)
+
+Related: [dependency injection](dependency-injection.md), [functions and composition](functions-and-composition.md), [architecture boundaries](architecture-boundaries.md), and [design principles](design-principles.md).

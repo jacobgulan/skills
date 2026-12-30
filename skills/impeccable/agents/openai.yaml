@@ -1,0 +1,5 @@
+# Modified from pbakaus/impeccable 4.13.16 (Apache-2.0). See PROVENANCE.md for the changes.
+interface:
+  display_name: Impeccable
+  short_description: Refine or build frontend UI; adaptive discovery and visual selection when open
+  default_prompt: Use Impeccable to refine or build this frontend, with adaptive discovery and visual selection where the design is open. Preserve approved systems; no automatic audits or critique.

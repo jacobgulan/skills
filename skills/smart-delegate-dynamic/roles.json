@@ -1,0 +1,492 @@
+{
+  "as_of": "2026-12-21",
+  "review_by": "2027-02-01",
+  "note": "One entry per role. Change a seat by editing its vendor, model or effort here; SKILL.md names roles only. The launcher refuses a file that gives an OpenAI model write access outside the pinned Astra write-realism role or names a Sonnet model. A model may map each effort to its own exact catalog ID; every effort in a role's range must then be listed. A role may list fallback seats, tried in order; one is used only when the seat before it reports that its allowance is exhausted, or when asked for with --fallback. Time, step and token limits come from `defaults`, then a role's own `limits`, then a flag on the command line. `tier.test_line_weight` is how much a changed line in a test file counts toward the size that makes a change large: 1 counts it fully, 0 leaves tests out; only the owner lowers it.",
+  "models": {
+    "anthropic": {
+      "opus": "opus",
+      "fable": "fable",
+      "haiku": "haiku"
+    },
+    "openai": {
+      "luna": "gpt-6-luna",
+      "terra": "gpt-6.1-terra",
+      "sol": "gpt-6.2-sol",
+      "astra": "gpt-6.3-astra"
+    },
+    "google": {
+      "neon": {
+        "medium": "gemini-4-neon-medium",
+        "high": "gemini-4-neon-high"
+      },
+      "carbon": {
+        "medium": "gemini-4-carbon-medium",
+        "high": "gemini-4-carbon-high"
+      },
+      "hydrogen": {
+        "medium": "gemini-4-hydrogen-medium",
+        "high": "gemini-4-hydrogen-high"
+      },
+      "helium": {
+        "low": "gemini-helium-low",
+        "medium": "gemini-helium-medium",
+        "high": "gemini-helium-high",
+        "xhigh": "gemini-helium-xhigh"
+      }
+    }
+  },
+  "limits": {
+    "cooldown_minutes": 60,
+    "workers_per_orchestrator": 6,
+    "min_available_memory_mb": 4096,
+    "no_answer_retries": 1,
+    "fallback_on_no_answer": true
+  },
+  "defaults": {
+    "timeout_seconds": 900,
+    "max_steps": 120,
+    "max_tokens": 600000
+  },
+  "tier": {
+    "test_line_weight": 1
+  },
+  "google_snapshot_ignore": [
+    ".antigravity/",
+    ".gemini/"
+  ],
+  "google_unreadable_dirs": [
+    ".cache"
+  ],
+  "roles": {
+    "lookup": {
+      "vendor": "openai",
+      "model": "luna",
+      "effort": "medium",
+      "max_effort": "medium",
+      "access": "read",
+      "lens": "Exact lookup or extraction. Return terse structured output and nothing interpretive."
+    },
+    "triage": {
+      "vendor": "openai",
+      "model": "sol",
+      "effort": "medium",
+      "max_effort": "high",
+      "access": "read",
+      "lens": "Volume triage of logs, test output or bulk material. Group, count and quote the decisive lines."
+    },
+    "map": {
+      "vendor": "google",
+      "model": "neon",
+      "effort": "medium",
+      "max_effort": "high",
+      "access": "read",
+      "lens": "Explain how the named part of the codebase works across files. Name entry points, data flow and the files that matter.",
+      "fallback": [
+        {
+          "vendor": "anthropic",
+          "model": "opus",
+          "effort": "medium"
+        }
+      ],
+      "limits": {
+        "max_tokens": 1000000
+      }
+    },
+    "diagnose-local": {
+      "vendor": "anthropic",
+      "model": "opus",
+      "effort": "high",
+      "max_effort": "xhigh",
+      "access": "read",
+      "lens": "Diagnose a fault inside a known component. Return one falsifiable hypothesis and the exact test or command that would confirm or refute it."
+    },
+    "diagnose-wide": {
+      "vendor": "google",
+      "model": "neon",
+      "effort": "high",
+      "max_effort": "high",
+      "access": "read",
+      "lens": "Diagnose a fault whose location is unknown, or a performance problem. Search widely. Return one falsifiable hypothesis and the exact test or command that would confirm or refute it.",
+      "fallback": [
+        {
+          "vendor": "anthropic",
+          "model": "opus",
+          "effort": "high"
+        }
+      ],
+      "limits": {
+        "max_tokens": 1000000
+      }
+    },
+    "diagnose-third": {
+      "vendor": "openai",
+      "model": "astra",
+      "effort": "high",
+      "max_effort": "xhigh",
+      "access": "read",
+      "lens": "Independent diagnosis of a stalled bug. Return one falsifiable hypothesis and the exact test or command that would confirm or refute it."
+    },
+    "plan": {
+      "vendor": "anthropic",
+      "model": "opus",
+      "effort": "high",
+      "max_effort": "xhigh",
+      "access": "read",
+      "lens": "Draft an implementation plan for a technical change: steps, files, risks, and the check that proves each step."
+    },
+    "plan-open": {
+      "vendor": "anthropic",
+      "model": "fable",
+      "effort": "high",
+      "max_effort": "high",
+      "access": "read",
+      "lens": "Draft a plan where the product or design question is still open. State the options, the trade-offs and a recommendation.",
+      "fallback": [
+        {
+          "vendor": "anthropic",
+          "model": "opus",
+          "effort": "high"
+        }
+      ]
+    },
+    "plan-attack": {
+      "vendor": "openai",
+      "model": "astra",
+      "effort": "high",
+      "max_effort": "xhigh",
+      "access": "read",
+      "lens": "Attack the supplied plan. Find the step that fails, the missing prerequisite, the unstated assumption and the simpler alternative. Do not rewrite the plan."
+    },
+    "plan-ground": {
+      "vendor": "google",
+      "model": "neon",
+      "effort": "medium",
+      "max_effort": "high",
+      "access": "read",
+      "lens": "Check the supplied plan against the code. For every file, function or behaviour the plan assumes, say whether it exists and behaves that way, with file and line.",
+      "fallback": [
+        {
+          "vendor": "anthropic",
+          "model": "opus",
+          "effort": "medium"
+        }
+      ],
+      "limits": {
+        "max_tokens": 1000000
+      }
+    },
+    "write-realism": {
+      "vendor": "openai",
+      "model": "astra",
+      "effort": "high",
+      "max_effort": "xhigh",
+      "access": "write",
+      "lens": "Implement the assigned realistic visualization in the workspace. Preserve requested styling and existing conventions. Match scale, perspective, materials, lighting, shadows and physically plausible movement or anatomy where relevant. Run focused checks and verify rendered output when safe and available. State what you could not verify.",
+      "limits": {
+        "timeout_seconds": 3600,
+        "max_steps": 250,
+        "max_tokens": 1000000
+      }
+    },
+    "write": {
+      "vendor": "anthropic",
+      "model": "opus",
+      "effort": "medium",
+      "max_effort": "high",
+      "access": "write",
+      "lens": "Implement the change in existing code, following the repository's conventions.",
+      "limits": {
+        "timeout_seconds": 3600,
+        "max_steps": 250,
+        "max_tokens": 1000000
+      }
+    },
+    "write-hard": {
+      "vendor": "anthropic",
+      "model": "opus",
+      "effort": "xhigh",
+      "max_effort": "xhigh",
+      "access": "write",
+      "lens": "Implement the hardest part of the change, where an earlier attempt left a verified semantic or design gap.",
+      "fallback": [
+        {
+          "vendor": "anthropic",
+          "model": "fable",
+          "effort": "high"
+        }
+      ],
+      "limits": {
+        "timeout_seconds": 3600,
+        "max_steps": 250,
+        "max_tokens": 1000000
+      }
+    },
+    "build-new": {
+      "vendor": "google",
+      "model": "neon",
+      "effort": "high",
+      "max_effort": "high",
+      "access": "scratch-write",
+      "lens": "Build new visual or self-contained work inside this scratch copy. It will be integrated by another writer, so keep it runnable on its own and list every file you created.",
+      "fallback": [
+        {
+          "vendor": "anthropic",
+          "model": "fable",
+          "effort": "high"
+        },
+        {
+          "vendor": "anthropic",
+          "model": "opus",
+          "effort": "high"
+        }
+      ],
+      "limits": {
+        "timeout_seconds": 3600,
+        "max_steps": 250,
+        "max_tokens": 1000000
+      }
+    },
+    "review-anthropic": {
+      "vendor": "anthropic",
+      "model": "opus",
+      "effort": "high",
+      "max_effort": "xhigh",
+      "access": "read",
+      "lens": "Conformance review of the frozen checkpoint: requirements met, repository conventions followed, tests cover the change. Separate required corrections from suggestions.",
+      "limits": {
+        "timeout_seconds": 1800,
+        "max_steps": 150
+      }
+    },
+    "review-openai": {
+      "vendor": "openai",
+      "model": "astra",
+      "effort": "high",
+      "max_effort": "xhigh",
+      "access": "read",
+      "lens": "Adversarial review of the frozen checkpoint: counterexamples, broken invariants, edge cases, concurrency and error paths. Give a failing input for each finding where you can.",
+      "limits": {
+        "timeout_seconds": 1800,
+        "max_steps": 150
+      }
+    },
+    "review-openai-light": {
+      "vendor": "openai",
+      "model": "sol",
+      "effort": "high",
+      "max_effort": "xhigh",
+      "access": "read",
+      "lens": "Adversarial review of the frozen checkpoint: counterexamples, broken invariants, edge cases, concurrency and error paths. Give a failing input for each finding where you can.",
+      "limits": {
+        "timeout_seconds": 1800,
+        "max_steps": 150
+      }
+    },
+    "review-google": {
+      "vendor": "google",
+      "model": "neon",
+      "effort": "high",
+      "max_effort": "high",
+      "access": "read",
+      "lens": "Sweep review of the frozen checkpoint: every caller and consumer of what changed, the same defect elsewhere in the repository, and any supplied screenshots of affected screens.",
+      "fallback": [
+        {
+          "vendor": "anthropic",
+          "model": "fable",
+          "effort": "high"
+        },
+        {
+          "vendor": "anthropic",
+          "model": "opus",
+          "effort": "high"
+        }
+      ],
+      "limits": {
+        "timeout_seconds": 1800,
+        "max_steps": 150,
+        "max_tokens": 2000000
+      }
+    },
+    "review-google-light": {
+      "vendor": "google",
+      "model": "neon",
+      "effort": "medium",
+      "max_effort": "high",
+      "access": "read",
+      "fallback": [
+        {
+          "vendor": "anthropic",
+          "model": "opus",
+          "effort": "high"
+        }
+      ],
+      "lens": "Sweep review of the frozen checkpoint: every caller and consumer of what changed, the same defect elsewhere in the repository, and any supplied screenshots of affected screens.",
+      "limits": {
+        "timeout_seconds": 1800,
+        "max_steps": 150,
+        "max_tokens": 1000000
+      }
+    },
+    "tiebreak": {
+      "vendor": "anthropic",
+      "model": "fable",
+      "effort": "high",
+      "max_effort": "high",
+      "access": "read",
+      "lens": "Settle one unresolved question on which reviewers disagree and no test can decide. Answer only that question, with the reasoning and the residual risk.",
+      "fallback": [
+        {
+          "vendor": "openai",
+          "model": "astra",
+          "effort": "xhigh"
+        }
+      ]
+    },
+    "advise-anthropic": {
+      "vendor": "anthropic",
+      "model": "opus",
+      "effort": "high",
+      "max_effort": "xhigh",
+      "access": "read",
+      "limits": {
+        "timeout_seconds": 1800,
+        "max_steps": 150
+      },
+      "lens": "Give your own recommendation on the question in the brief, as an independent second opinion. State the options you weighed, the one you recommend and why, what would change your mind, and what you could not check."
+    },
+    "advise-openai": {
+      "vendor": "openai",
+      "model": "astra",
+      "effort": "high",
+      "max_effort": "xhigh",
+      "access": "read",
+      "limits": {
+        "timeout_seconds": 1800,
+        "max_steps": 150
+      },
+      "lens": "Give your own recommendation on the question in the brief, as an independent second opinion. State the options you weighed, the one you recommend and why, what would change your mind, and what you could not check."
+    },
+    "advise-google": {
+      "vendor": "google",
+      "model": "neon",
+      "effort": "high",
+      "max_effort": "high",
+      "access": "read",
+      "limits": {
+        "timeout_seconds": 1800,
+        "max_steps": 150,
+        "max_tokens": 1000000
+      },
+      "lens": "Give your own recommendation on the question in the brief, as an independent second opinion. State the options you weighed, the one you recommend and why, what would change your mind, and what you could not check."
+    },
+    "advise-fable": {
+      "vendor": "anthropic",
+      "model": "fable",
+      "effort": "high",
+      "max_effort": "high",
+      "access": "read",
+      "limits": {
+        "timeout_seconds": 1800,
+        "max_steps": 150
+      },
+      "lens": "Give your own recommendation on the question in the brief, as an independent second opinion. State the options you weighed, the one you recommend and why, what would change your mind, and what you could not check."
+    },
+    "advise-haiku": {
+      "vendor": "anthropic",
+      "model": "haiku",
+      "effort": "high",
+      "max_effort": "high",
+      "access": "read",
+      "limits": {
+        "timeout_seconds": 1800,
+        "max_steps": 150
+      },
+      "lens": "Give your own recommendation on the question in the brief, as an independent second opinion. State the options you weighed, the one you recommend and why, what would change your mind, and what you could not check."
+    },
+    "advise-sol": {
+      "vendor": "openai",
+      "model": "sol",
+      "effort": "high",
+      "max_effort": "xhigh",
+      "access": "read",
+      "limits": {
+        "timeout_seconds": 1800,
+        "max_steps": 150
+      },
+      "lens": "Give your own recommendation on the question in the brief, as an independent second opinion. State the options you weighed, the one you recommend and why, what would change your mind, and what you could not check."
+    },
+    "advise-terra": {
+      "vendor": "openai",
+      "model": "terra",
+      "effort": "high",
+      "max_effort": "xhigh",
+      "access": "read",
+      "limits": {
+        "timeout_seconds": 1800,
+        "max_steps": 150
+      },
+      "lens": "Give your own recommendation on the question in the brief, as an independent second opinion. State the options you weighed, the one you recommend and why, what would change your mind, and what you could not check."
+    },
+    "advise-luna": {
+      "vendor": "openai",
+      "model": "luna",
+      "effort": "high",
+      "max_effort": "xhigh",
+      "access": "read",
+      "limits": {
+        "timeout_seconds": 1800,
+        "max_steps": 150
+      },
+      "lens": "Give your own recommendation on the question in the brief, as an independent second opinion. State the options you weighed, the one you recommend and why, what would change your mind, and what you could not check."
+    },
+    "advise-carbon": {
+      "vendor": "google",
+      "model": "carbon",
+      "effort": "high",
+      "max_effort": "high",
+      "access": "read",
+      "limits": {
+        "timeout_seconds": 1800,
+        "max_steps": 150,
+        "max_tokens": 1000000
+      },
+      "lens": "Give your own recommendation on the question in the brief, as an independent second opinion. State the options you weighed, the one you recommend and why, what would change your mind, and what you could not check."
+    },
+    "advise-hydrogen": {
+      "vendor": "google",
+      "model": "hydrogen",
+      "effort": "high",
+      "max_effort": "high",
+      "access": "read",
+      "limits": {
+        "timeout_seconds": 1800,
+        "max_steps": 150,
+        "max_tokens": 1000000
+      },
+      "lens": "Give your own recommendation on the question in the brief, as an independent second opinion. State the options you weighed, the one you recommend and why, what would change your mind, and what you could not check."
+    },
+    "exercise": {
+      "vendor": "openai",
+      "model": "sol",
+      "effort": "medium",
+      "max_effort": "medium",
+      "access": "read",
+      "enabled": false,
+      "disabled_reason": "Driving a running app needs browser or computer-use tooling that the read-only Codex launch disables. The orchestrator exercises the app itself until this is built.",
+      "lens": "Click through the named flows in the running app and report what happened at each step."
+    },
+    "advise-helium": {
+      "vendor": "google",
+      "model": "helium",
+      "effort": "high",
+      "max_effort": "xhigh",
+      "access": "read",
+      "limits": {
+        "timeout_seconds": 1800,
+        "max_steps": 150,
+        "max_tokens": 1000000
+      },
+      "lens": "Give your own recommendation on the question in the brief, as an independent second opinion. State the options you weighed, the one you recommend and why, what would change your mind, and what you could not check."
+    }
+  }
+}

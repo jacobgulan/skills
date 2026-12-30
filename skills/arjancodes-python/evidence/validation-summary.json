@@ -1,0 +1,23 @@
+{
+  "status": "passed",
+  "sources": 117,
+  "unique_normalized_urls": 108,
+  "evidence": 127,
+  "claims": 121,
+  "references": 19,
+  "reachable_references": 19,
+  "local_links": 167,
+  "source_citations": 209,
+  "python_snippets": 3,
+  "entry_words": 586,
+  "errors": [],
+  "date": "2026-09-24",
+  "example_tests_passed": 18,
+  "agent_scenarios_passed": 7,
+  "independent_review": "completed; findings resolved",
+  "source_urls_checked": 110,
+  "source_urls_ok": 110,
+  "example_runtime": "Python 3.12",
+  "minimum_syntax_checked": "Python 3.11; separate runtime not exercised",
+  "scope": "Structural validation and sampled independent factual review, not proof of all upstream claims."
+}

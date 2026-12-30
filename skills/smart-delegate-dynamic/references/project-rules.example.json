@@ -1,0 +1,22 @@
+{
+  "_read_me": "Copy to ~/.config/sd-workers/project-rules.json and edit. Described in launcher.md under 'Project rules'. Keys starting with an underscore are ignored.",
+  "projects": [
+    {
+      "name": "example",
+      "under": [
+        "/projects/example",
+        "/tmp/example-copies"
+      ],
+      "no_workers_in": [
+        "/projects/example/live"
+      ],
+      "refuse_if_present": [
+        "records"
+      ],
+      "contract": [
+        "Run bounded tests appropriate for the runtime.",
+        "Use example.com addresses in tests and fixtures."
+      ]
+    }
+  ]
+}

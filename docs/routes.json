@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 1,
+  "entrypoint": "frontend-design-orchestrator",
+  "defaultBundle": "full",
+  "missingPolicy": {
+    "optionalSkill": {
+      "stopsWork": false,
+      "default": "Reuse project evidence, resolve only material gaps and continue with core. Mention the missing skill once if it affects the result",
+      "explicitRequest": "Name the unavailable skill, ask whether to continue with core or wait for an install, and wait for the answer in interactive sessions",
+      "autonomous": "Continue with core where possible and report the gap"
+    },
+    "coreSkillOrHostTool": {
+      "stopsWork": false,
+      "default": "Name the blocked step, pause only that step and continue independent work"
+    },
+    "always": [
+      "Do not substitute an excluded or similarly named skill",
+      "Do not install anything without authorization",
+      "Do not claim a missing build or review step was completed"
+    ]
+  },
+  "routes": [
+    {
+      "name": "grill-me",
+      "need": "Test unresolved design decisions",
+      "condition": "Material choices remain open or the user asks to be grilled",
+      "bundles": ["full"],
+      "requires": ["grilling"],
+      "explicitOnly": false,
+      "fallback": "Ask only about material decisions that are still open, then continue"
+    },
+    {
+      "name": "design-brief",
+      "need": "Capture durable intent and constraints",
+      "condition": "Project context is inadequate for the requested work",
+      "bundles": ["full"],
+      "requires": [],
+      "explicitOnly": false,
+      "fallback": "Use the request and project documents as the brief, resolve only material gaps and continue"
+    },
+    {
+      "name": "information-architecture",
+      "need": "Define navigation, hierarchy, user flows or structural diagrams",
+      "condition": "Structure needs a decision, extending existing routes and terminology",
+      "bundles": ["full"],
+      "requires": [],
+      "explicitOnly": false,
+      "fallback": "Work from existing routes and confirmed decisions, resolve only material gaps and continue"
+    },
+    {
+      "name": "design-tokens",
+      "need": "Establish tokens or fill gaps",
+      "condition": "Tokens are missing or the user requests token work, never replacing incumbent tokens",
+      "bundles": ["full"],
+      "requires": [],
+      "explicitOnly": false,
+      "fallback": "Reuse incumbent tokens and styles, resolve only material gaps and continue"
+    },
+    {
+      "name": "brief-to-tasks",
+      "need": "Convert an approved brief into build slices",
+      "condition": "The work is large enough to benefit from a persisted task plan",
+      "bundles": ["full"],
+      "requires": [],
+      "explicitOnly": false,
+      "fallback": "Use an existing plan or a short working plan and continue"
+    },
+    {
+      "name": "designer-frontend-design",
+      "need": "Interpret a named aesthetic philosophy",
+      "condition": "The user or approved brief explicitly chose the philosophy",
+      "bundles": ["full"],
+      "requires": [],
+      "explicitOnly": false,
+      "fallback": "Follow the approved brief, ask about traits only if they are unclear and continue"
+    },
+    {
+      "name": "ui-ux-pro-max",
+      "need": "Answer a targeted UX, accessibility, chart, form, responsive, font, color or stack question",
+      "condition": "Project evidence does not answer the question",
+      "bundles": ["full"],
+      "requires": [],
+      "explicitOnly": false,
+      "fallback": "Use project evidence, note any question that remains open and continue"
+    },
+    {
+      "name": "impeccable",
+      "need": "Shape, build, redesign or refine visual UI",
+      "condition": "The work needs visual judgment",
+      "bundles": ["core", "full"],
+      "requires": [],
+      "explicitOnly": false,
+      "fallback": "Pause visual design work and continue fixes that follow an existing pattern"
+    },
+    {
+      "name": "MagicPath",
+      "need": "Work on a MagicPath canvas or carry its design into application code",
+      "condition": "The user requests MagicPath or supplies MagicPath work",
+      "bundles": [],
+      "providedBy": "host plugin",
+      "requires": [],
+      "explicitOnly": false,
+      "fallback": "Pause canvas work only and request access or an export"
+    },
+    {
+      "name": "design-review",
+      "need": "Review a rendered result",
+      "condition": "Rendered work needs review or current visual evidence is missing",
+      "bundles": ["core", "full"],
+      "requires": [],
+      "requiresHostTools": ["rendering"],
+      "explicitOnly": false,
+      "fallback": "Report rendered review as incomplete and continue independent work"
+    },
+    {
+      "name": "ui-ux-scorecard",
+      "need": "Produce a scorecard, assess readiness or compare a redesign",
+      "condition": "The user requests an assessment or a substantial user journey needs one",
+      "bundles": ["core", "full"],
+      "requires": [],
+      "explicitOnly": false,
+      "fallback": "Report evidence without a score and continue independent work"
+    },
+    {
+      "name": "design-flow",
+      "need": "Run the full guided process",
+      "condition": "The user explicitly asks for the full guided process",
+      "bundles": ["full"],
+      "requires": ["impeccable", "design-review"],
+      "explicitOnly": true,
+      "invokePhasesSeparately": false,
+      "sequence": [
+        "grill-me",
+        "design-brief",
+        "information-architecture",
+        "design-tokens",
+        "brief-to-tasks",
+        "impeccable",
+        "design-review"
+      ],
+      "optionalReferences": ["designer-frontend-design"],
+      "fallback": "Say it is unavailable and offer the normal router workflow or wait for an install",
+      "missingPhase": {
+        "interactive": "Name the skill and phase, then ask whether to skip, stop or wait for an install",
+        "autonomousPlanning": "Skip the unavailable planning phase and report it",
+        "buildOrReview": "Leave the phase incomplete and report it"
+      }
+    }
+  ],
+  "transitive": [
+    {
+      "from": "grill-me",
+      "to": "grilling",
+      "condition": "Always, for interview depth, questions and finishing rules"
+    }
+  ],
+  "excluded": [
+    "frontend-design",
+    "jezweb-design-review"
+  ]
+}

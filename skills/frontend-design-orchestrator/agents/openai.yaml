@@ -1,0 +1,4 @@
+interface:
+  display_name: "Frontend Design Orchestrator"
+  short_description: "Route design, rendered QA, and UI/UX scorecards"
+  default_prompt: "Use $frontend-design-orchestrator to select the necessary design skills, preserve the existing design system, and verify substantial UI work with rendered QA and an evidence-backed scorecard."

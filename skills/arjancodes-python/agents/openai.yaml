@@ -1,0 +1,4 @@
+interface:
+  display_name: "ArjanCodes Python Design"
+  short_description: "Source-grounded Python design and refactoring"
+  default_prompt: "Use $arjancodes-python to design or review this Python code and explain the relevant tradeoffs."

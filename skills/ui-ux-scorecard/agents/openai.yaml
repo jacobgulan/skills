@@ -1,0 +1,4 @@
+interface:
+  display_name: "UI/UX Scorecard"
+  short_description: "Score UI quality with evidence and readiness checks"
+  default_prompt: "Use $ui-ux-scorecard to assess this interface against its user goals, show evidence coverage and blockers, and prioritize improvements."

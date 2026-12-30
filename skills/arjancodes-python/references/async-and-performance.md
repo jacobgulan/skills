@@ -1,0 +1,32 @@
+# Async and performance decisions
+
+## Use when
+
+Use this page when I/O waits dominate a request or batch job, a scheduled coroutine calls synchronous libraries, or a team wants to optimize a slow path. The public ArjanCodes mastery outline names both the placement of async execution outside domain logic and the trade-offs between synchronous and asynchronous systems and between performance and maintainability. This is an **outline-level signal** about curriculum topics, not evidence of what the paid lessons teach. [E121](https://arjancodes.com/mastery/) (direct outline evidence; EC124)
+
+## Diagnose the wait
+
+Record the workload first: input size, number of calls, elapsed time, peak memory, and the service behavior that matters to a user. Distinguish time spent waiting on independent I/O from time spent computing. Async can let one thread make progress on other tasks while a coroutine awaits I/O; it does not make a CPU-heavy calculation automatically faster. Start with the simplest synchronous design if the workload is small or sequential. If there is a measurable need for overlapping waits, introduce async at the orchestration boundary and keep pure rules callable without an event loop. This decision combines the public outline's boundary and trade-off topics with the inspected asyncio contrast examples. [E121](https://arjancodes.com/mastery/) [E119](https://github.com/ArjanCodes/2022-asyncio/blob/cf9db1f371d522a2ac0cddf0150881bf2d672d85/sync_to_async_correct.py) [E120](https://github.com/ArjanCodes/2022-asyncio/blob/cf9db1f371d522a2ac0cddf0150881bf2d672d85/sync_to_async_wrong.py) (bounded synthesis; EC122, EC124)
+
+## Keep blocking work off the loop
+
+An ArjanCodes contrast example schedules a counter coroutine and then directly calls synchronous `requests.get`; the call blocks loop progress. Its paired version runs the synchronous request with `asyncio.to_thread` and gathers it with the counter. Current Python documentation describes `to_thread` as a way to run otherwise blocking I/O in another thread. The practical rule is to know whether every library call made from an async function actually awaits nonblocking operations. Merely writing `async def` around blocking I/O does not confer concurrency. [E119](https://github.com/ArjanCodes/2022-asyncio/blob/cf9db1f371d522a2ac0cddf0150881bf2d672d85/sync_to_async_correct.py) [E120](https://github.com/ArjanCodes/2022-asyncio/blob/cf9db1f371d522a2ac0cddf0150881bf2d672d85/sync_to_async_wrong.py) [E126](https://docs.python.org/3/library/asyncio-task.html) (synthesis; EC122)
+
+An adapter thread is useful for an existing blocking I/O client while migrating, but its thread still consumes resources. For a naturally async path, use an async-capable client and ensure its connection lifetime is scoped. Limit concurrency where the downstream service or your own memory budget requires it. Decide what happens if one task fails or the caller is cancelled: which other tasks continue, which resources close, and whether results can be partially committed. Python's task documentation establishes cancellation behavior; these operational questions are this guide's extension. [E126](https://docs.python.org/3/library/asyncio-task.html) (application; EC123)
+
+## Optimize the actual bottleneck
+
+ArjanCodes' `itertools` article shows lazy operations such as `chain()` and `islice()` that can avoid building intermediate lists while processing streams. That can reduce memory pressure, especially for large inputs. It does not prove every iterator pipeline is faster in wall time: generators have overhead, and a list may be clearer for small data or when repeated traversal is needed. Profile the production-shaped case, then compare readable alternatives with the same output. [E122](https://arjancodes.com/blog/python-itertools-module-tutorial-for-efficient-data-handling/) (direct teaching plus application; EC125)
+
+ArjanCodes also describes Nuitka compilation as a possible distribution and speed tool. The 2024 article does not supply a reproducible benchmark for your workload and includes version-specific claims. Treat compilation as an experiment after identifying a CPU or packaging problem: compare start time, steady-state latency, build size, deployment complexity, and correctness on the platforms you support. A compilation step is not a replacement for removing unnecessary I/O or a poor algorithm. [E123](https://www.arjancodes.com/blog/improving-python-application-performance-with-nuitka/) (bounded application; EC126)
+
+## Original decision
+
+Suppose a feed ingester fetches twenty independent supplier pages and then applies a pricing rule. Time the fetch and rule phases separately. If HTTP waits dominate, keep `calculate_price(record)` synchronous and pure, and let an async coordinator issue a bounded number of fetches through an async client. If the only available supplier SDK is blocking, adapt its call through `to_thread` and measure again. If the pricing rule dominates instead, concentrate on its algorithm and data representation before changing the I/O model. This preserves a testable domain rule and gives concurrency a precise job. [E119](https://github.com/ArjanCodes/2022-asyncio/blob/cf9db1f371d522a2ac0cddf0150881bf2d672d85/sync_to_async_correct.py) [E121](https://arjancodes.com/mastery/) (application; EC122, EC124)
+
+## When not to apply; failure modes
+
+Do not turn every call chain async when the application makes one sequential request or when CPU work is the bottleneck. Do not call `time.sleep()` or a synchronous network client on an event-loop thread. A giant `gather()` over unbounded work can overload the downstream service; cancellation without cleanup can strand connections. Benchmark improvements using representative data and the same correctness checks. The performance goal should justify the new operational complexity. [E119](https://github.com/ArjanCodes/2022-asyncio/blob/cf9db1f371d522a2ac0cddf0150881bf2d672d85/sync_to_async_correct.py) [E120](https://github.com/ArjanCodes/2022-asyncio/blob/cf9db1f371d522a2ac0cddf0150881bf2d672d85/sync_to_async_wrong.py) [E126](https://docs.python.org/3/library/asyncio-task.html) (application; EC122–EC124)
+
+Related: [functions and composition](functions-and-composition.md), [architecture boundaries](architecture-boundaries.md), [errors and observability](errors-and-observability.md), and [testing and refactoring](testing-and-refactoring.md).
+
