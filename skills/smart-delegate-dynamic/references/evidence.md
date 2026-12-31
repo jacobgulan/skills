@@ -2,7 +2,11 @@
 
 The role assignments are preferences. Use the routing table in SKILL.md and the configured limits in roles.json. Keep workers independent, verify findings and use local calibration before changing assignments. The owner controls model changes.
 
-## Rules that are the owner's, not the evidence's
+## Review preferences
+
+Use the light seats for routine reviews. Each checks correctness, requirements, coverage and affected callers. Reserve the full panel for critical work. Run the panel command with the actual author vendor to select reviewers. The optional quick review of small changes uses Terra.
+
+## Model and access preferences
 
 - Only `write-realism` grants Astra workspace writes, for realistic visualizations. All other OpenAI roles remain read-only.
 - Sonnet is not used.

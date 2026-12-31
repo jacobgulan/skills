@@ -39,10 +39,11 @@ Below, `worker.py` means that full path. The role sets the vendor, model, effort
 ## Size the task
 
 - **Small.** Mechanical, or one file with strong tests.
-- **Medium.** A feature with clear tests.
+- **Medium.** A feature with clear tests. Call it `medium-wide` when it changes a screen or something many callers use.
 - **Large.** Cross-component, weakly testable, or hard to undo.
+- **Critical.** Large, and a mistake could lose money or data or open a security hole. Every rule for large work applies.
 
-Estimate before code exists. Once there is a diff, run `worker.py tier --cwd REPO --base REF` for the minimum tier. For a branch, `REF` is `"$(git -C REPO merge-base main HEAD)"`. For uncommitted work alone it is `HEAD`. Check the printed `base` and `scope`. You may raise the tier. Only the user lowers it.
+Estimate before code exists. Once there is a diff, run `worker.py tier --cwd REPO --base REF` for the minimum tier. For a branch, `REF` is `"$(git -C REPO merge-base main HEAD)"`. For uncommitted work alone it is `HEAD`. Check the printed `base` and `scope`. You may raise the tier. Only the user lowers it. `tier` never prints `medium-wide` or `critical`, so those are yours to choose. When its reasons name security, payments or a data migration, say whether you chose large or critical and why.
 
 ## Roles
 
@@ -81,8 +82,8 @@ Use a role when its trigger fires. Most tasks need two or three.
 - Raise effort within a role's range only on evidence, never to save a seat. No automatic maximum effort, fast modes or model tournaments.
 - Keep `write` at medium effort until a semantic or cross-component gap is verified.
 - Keep Fable for verified gaps and open design questions, never as a first call for routine work.
-- Keep Astra for realistic visualization, large reviews, plan attacks and stalled bugs.
-- Conserve Antigravity allowance. Keep high effort there for large reviews, wide diagnosis and new builds.
+- Keep Astra for realistic visualization, critical reviews, plan attacks and stalled bugs.
+- Conserve Antigravity allowance. Keep Neon at high effort for large and critical reviews, wide diagnosis and new builds.
 
 ## When a seat changes hands
 
@@ -95,13 +96,17 @@ The launcher moves work to a role's listed fallback only for exhausted allowance
 
 ## Review
 
-| Vendor | Looks for | Medium | Large |
-|---|---|---|---|
-| Anthropic | Requirements, repository conventions, test coverage | `review-anthropic` | `review-anthropic` |
-| OpenAI | Counterexamples, broken invariants, edge cases, error paths | `review-openai-light` | `review-openai` |
-| Google | Callers of what changed, the same defect elsewhere, screenshots | `review-google-light` | `review-google` |
+| Tier | Reviewers |
+|---|---|
+| Small | Local checks only. `review-openai-quick` when you want a second look |
+| Medium | `review-anthropic-light` and `review-openai-light` |
+| Medium-wide | `review-anthropic-light`, `review-openai-light` and `review-google-light` |
+| Large | `review-anthropic-light`, `review-openai-light` and `review-google` |
+| Critical | `review-anthropic`, `review-openai` and `review-google` |
 
-Small work gets local checks only, medium the two vendors that did not write the code, and large all three.
+Each light seat looks for everything. The full seats divide it: Anthropic takes requirements, conventions and test coverage; OpenAI takes counterexamples, invariants, edge cases and error paths; Google takes callers, the same defect elsewhere and screenshots.
+
+A reviewer may share the writer's vendor. The exception is medium work OpenAI wrote, where `review-google-light` replaces `review-openai-light`. Luna does not review.
 
 1. Freeze a checkpoint and pause writes to the reviewed files. Write the checkpoint diff to a file under the working directory. You MUST pass that diff file with `--require-file` to every reviewer, because most cannot run `git diff`.
 2. Run `worker.py panel --tier TIER --author-vendor VENDOR --task-id ID --checkpoint ID --panel-id ID` and pass its `run_flags` to every seat. Make each ID an opaque, nonprivate label, with no path, customer name or other private data. See [Labels on a run](references/launcher.md#labels-on-a-run). State the real author, which is `openai` for `write-realism`. Each round needs a new panel ID and checkpoint.
@@ -111,7 +116,7 @@ Small work gets local checks only, medium the two vendors that did not write the
 6. Make small corrections yourself (Anthropic orchestrator) or send them to the responsible writer. Recheck with each reviewer's follow-up as a fresh, focused run with its earlier findings. Pass `--review-tier` only when the whole panel reruns.
 7. If a light seat leaves a concrete correctness question open, send only that question to the full seat as a fresh handoff.
 
-Report the `vendor` that ran, and call the review incomplete for any vendor whose seat is empty.
+Report the `vendor` that ran, and call the review incomplete for any seat left empty.
 
 ## Briefs and launch
 

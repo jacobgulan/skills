@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-21",
+  "as_of": "2026-12-31",
   "review_by": "2027-02-01",
   "note": "One entry per role. Change a seat by editing its vendor, model or effort here; SKILL.md names roles only. The launcher refuses a file that gives an OpenAI model write access outside the pinned Astra write-realism role or names a Sonnet model. A model may map each effort to its own exact catalog ID; every effort in a role's range must then be listed. A role may list fallback seats, tried in order; one is used only when the seat before it reports that its allowance is exhausted, or when asked for with --fallback. Time, step and token limits come from `defaults`, then a role's own `limits`, then a flag on the command line. `tier.test_line_weight` is how much a changed line in a test file counts toward the size that makes a change large: 1 counts it fully, 0 leaves tests out; only the owner lowers it.",
   "models": {
@@ -258,6 +258,18 @@
         "max_steps": 150
       }
     },
+    "review-anthropic-light": {
+      "vendor": "anthropic",
+      "model": "haiku",
+      "effort": "high",
+      "max_effort": "high",
+      "access": "read",
+      "lens": "Review of the frozen checkpoint. Look for all three: broken invariants, edge cases, concurrency and error paths; requirements not met, conventions broken and tests that miss the change; callers and consumers of what changed, and the same defect elsewhere. Give a failing input for each finding where you can.",
+      "limits": {
+        "timeout_seconds": 1800,
+        "max_steps": 150
+      }
+    },
     "review-openai": {
       "vendor": "openai",
       "model": "astra",
@@ -276,7 +288,19 @@
       "effort": "high",
       "max_effort": "xhigh",
       "access": "read",
-      "lens": "Adversarial review of the frozen checkpoint: counterexamples, broken invariants, edge cases, concurrency and error paths. Give a failing input for each finding where you can.",
+      "lens": "Review of the frozen checkpoint. Look for all three: broken invariants, edge cases, concurrency and error paths; requirements not met, conventions broken and tests that miss the change; callers and consumers of what changed, and the same defect elsewhere. Give a failing input for each finding where you can.",
+      "limits": {
+        "timeout_seconds": 1800,
+        "max_steps": 150
+      }
+    },
+    "review-openai-quick": {
+      "vendor": "openai",
+      "model": "terra",
+      "effort": "high",
+      "max_effort": "high",
+      "access": "read",
+      "lens": "Review of the frozen checkpoint. Look for all three: broken invariants, edge cases, concurrency and error paths; requirements not met, conventions broken and tests that miss the change; callers and consumers of what changed, and the same defect elsewhere. Give a failing input for each finding where you can.",
       "limits": {
         "timeout_seconds": 1800,
         "max_steps": 150
@@ -309,10 +333,11 @@
     },
     "review-google-light": {
       "vendor": "google",
-      "model": "neon",
-      "effort": "medium",
+      "model": "helium",
+      "effort": "high",
       "max_effort": "high",
       "access": "read",
+      "lens": "Review of the frozen checkpoint. Look for all three: broken invariants, edge cases, concurrency and error paths; requirements not met, conventions broken and tests that miss the change; callers and consumers of what changed, and the same defect elsewhere. Give a failing input for each finding where you can. Check any supplied screenshots of affected screens.",
       "fallback": [
         {
           "vendor": "anthropic",
@@ -320,7 +345,6 @@
           "effort": "high"
         }
       ],
-      "lens": "Sweep review of the frozen checkpoint: every caller and consumer of what changed, the same defect elsewhere in the repository, and any supplied screenshots of affected screens.",
       "limits": {
         "timeout_seconds": 1800,
         "max_steps": 150,

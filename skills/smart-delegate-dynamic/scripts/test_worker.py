@@ -1637,17 +1637,26 @@ os.execv({str(self.tools / 'git')!r}, ['git', *sys.argv[1:]])
                     self.assertEqual(seat['vendor'], 'anthropic', name)
                 self.assertNotEqual(seat['model'], 'sonnet')
 
-    def test_medium_review_seats_are_the_lighter_ones(self):
-        self.assertEqual(self.run_role('review-openai-light')[0], 0)
-        argv = self.logged('codex')['argv']
-        self.assertIn('gpt-6.2-sol', argv)
-        self.assertIn('model_reasoning_effort="high"', argv)
-        self.assertEqual(self.run_role('review-google-light')[1]['model'], 'gemini-4-neon-medium')
+    def test_the_light_review_seats_run_their_own_models_and_look_for_everything(self):
+        # Fails if a light seat points at its vendor's full reviewer, or is told to cover only part of the review.
+        asked = {'review-anthropic-light': ('claude', 'anthropic', 'haiku'),
+                 'review-openai-light': ('codex', 'openai', 'gpt-6.2-sol'),
+                 'review-openai-quick': ('codex', 'openai', 'gpt-6.1-terra'),
+                 'review-google-light': ('agy', 'google', 'gemini-helium-high')}
+        for role, (cli, vendor, model) in asked.items():
+            code, out = self.run_role(role)
+            self.assertEqual((code, out['status'], out['vendor'], out['model'], out['effort']),
+                             (0, 'reported_complete', vendor, model, 'high'), role)
+            seen = self.logged(cli)
+            sent = seen['stdin'] + ' '.join(seen['argv'])
+            for part in ('edge cases', 'requirements not met', 'callers and consumers'):
+                self.assertIn(part, sent, role)
         self.call('limits', '--mark', 'google')
         out = self.run_role('review-google-light')[1]
         self.assertEqual((out['model'], out['effort']), ('opus', 'high'))
-        self.assertEqual(self.call('panel', '--tier', 'medium')[1]['fallback_standing_in'],
+        self.assertEqual(self.call('panel', '--tier', 'medium-wide')[1]['fallback_standing_in'],
                          {'review-google-light': 'anthropic/opus/high'})
+        self.assertEqual(self.call('panel', '--tier', 'medium')[1]['fallback_standing_in'], {})
 
     def test_a_chain_moves_on_when_the_first_fallback_is_capped_too(self):
         env = {'FAKE_MODE': 'quota', 'FAKE_CLAUDE_LIMIT_MODEL': 'fable'}
@@ -2787,17 +2796,29 @@ os._exit(0)
         _, table = self.call('roles')
         self.assertEqual(table['cli_present'], {'anthropic': False, 'openai': False, 'google': False})
         _, panel = self.call('panel', '--tier', 'large')
-        self.assertEqual(sorted(panel['empty_seats']), ['review-anthropic', 'review-google', 'review-openai'])
+        self.assertEqual(sorted(panel['empty_seats']), ['review-anthropic-light', 'review-google', 'review-openai-light'])
 
-    def test_panel_puts_the_other_two_vendors_on_medium_and_all_three_on_large(self):
-        self.assertEqual(self.call('panel', '--tier', 'small')[1]['seats'], [])
-        self.assertEqual(self.call('panel', '--tier', 'medium')[1]['seats'],
-                         ['review-openai-light', 'review-google-light'])
-        self.assertEqual(self.call('panel', '--tier', 'medium', '--author-vendor', 'google')[1]['seats'],
-                         ['review-anthropic', 'review-openai-light'])
-        self.assertEqual(self.call('panel', '--tier', 'large')[1]['seats'],
-                         ['review-anthropic', 'review-openai', 'review-google'])
-        self.assertEqual(len(self.call('panel', '--tier', 'large')[1]['seats']), 3)
+    def test_each_tier_and_author_gets_its_own_review_seats(self):
+        # Fails if a tier borrows another's seats, or OpenAI's medium work is reviewed by OpenAI.
+        haiku, sol, helium = 'review-anthropic-light', 'review-openai-light', 'review-google-light'
+        full = ['review-anthropic', 'review-openai', 'review-google']
+        table = json.loads((SKILL / 'roles.json').read_text())['roles']
+        for author in ('anthropic', 'openai', 'google'):
+            expected = {'small': [], 'medium': [haiku, helium] if author == 'openai' else [haiku, sol],
+                        'medium-wide': [haiku, sol, helium], 'large': [haiku, sol, 'review-google'], 'critical': full}
+            for tier, seats in expected.items():
+                code, plan = self.call('panel', '--tier', tier, '--author-vendor', author)
+                self.assertEqual((code, plan['seats']), (0, seats), (tier, author))
+                self.assertEqual([(table[seat]['vendor'], table[seat]['access']) for seat in seats],
+                                 [(seat.split('-')[1], 'read') for seat in seats], (tier, author))
+
+    def test_panel_refuses_a_role_table_without_its_seats(self):
+        # The installer never writes roles.json, so a new launcher can meet an older table.
+        older = self.roles_file(lambda d: d['roles'].pop('review-anthropic-light'))
+        code, out = self.call('panel', '--tier', 'medium', env=older)
+        self.assertEqual((code, out['status']), (2, 'blocked'))
+        self.assertIn('no entry for review-anthropic-light', out['message'])
+        self.assertEqual(self.call('panel', '--tier', 'critical', env=older)[0], 0)
 
     # ---- labels: what the caller records about a run
 
@@ -2958,7 +2979,8 @@ os._exit(0)
     def tier(self, *args, cwd=None, env=None):
         return self.call('tier', '--cwd', str(cwd or self.repo), *args, env=env)
 
-    NOTE = 'This is a minimum. Raise it for anything hard to undo; only the user lowers it.'
+    NOTE = ('This is a minimum. Raise it for anything hard to undo, and to critical when a mistake could lose money '
+            'or data or open a security hole; only the user lowers it.')
     UNCOMMITTED = 'uncommitted work only: staged, unstaged and untracked; no commit is counted'
     FROM_BASE = 'everything that differs from the base: commits, and staged, unstaged and untracked work'
 
@@ -3436,9 +3458,9 @@ os._exit(0)
 
     COVERAGE = ('review_tier', 'expected_seats', 'filled_seats', 'missing_seats', 'filled_by_another_vendor',
                 'complete', 'unknown_because')
-    LARGE = ['review-anthropic', 'review-openai', 'review-google']
+    FULL = ['review-anthropic', 'review-openai', 'review-google']
 
-    def plan(self, checkpoint, *extra, tier='large', author='anthropic'):
+    def plan(self, checkpoint, *extra, tier='critical', author='anthropic'):
         return self.call('panel', '--tier', tier, '--author-vendor', author, '--task-id', 't1', '--checkpoint',
                          checkpoint, '--panel-id', 'p1', *extra)[1]
 
@@ -3466,10 +3488,10 @@ os._exit(0)
             self.review(medium, seat)
         out = self.call('stats')[1]
         self.assertEqual((out['runs_counted'], out['runs_by_tag'], out['review_runs_without_panel_id']), (8, {}, 0))
-        light = ['review-anthropic', 'review-google-light']
+        light = ['review-anthropic-light', 'review-google-light']
         self.assertEqual(self.coverage(), {
-            'c1': ('large', self.LARGE, self.LARGE, [], [], True, []),
-            'c2': ('large', self.LARGE, ['review-anthropic'], ['review-openai', 'review-google'], [], False, []),
+            'c1': ('critical', self.FULL, self.FULL, [], [], True, []),
+            'c2': ('critical', self.FULL, ['review-anthropic'], ['review-openai', 'review-google'], [], False, []),
             'c3': ('medium', light, light, [], [], True, [])})
         self.assertEqual([(panel['repeated_vendors'], panel['partial_vendors']) for panel in out['panels']],
                          [({}, []), ({'anthropic': 2}, ['google']), ({}, [])])
@@ -3481,12 +3503,12 @@ os._exit(0)
             self.review(stood_in, seat)
             self.review(lost, seat)
         out = self.review(stood_in, 'review-google', env={'FAKE_MODE': 'quota'})
-        self.assertEqual((out['vendor'], out['fallback_for']['vendor'], out['review_tier']), ('anthropic', 'google', 'large'))
+        self.assertEqual((out['vendor'], out['fallback_for']['vendor'], out['review_tier']), ('anthropic', 'google', 'critical'))
         out = self.review(lost, 'review-google', '--no-fallback', env={'FAKE_MODE': 'quota'}, outcome='unused')
         self.assertEqual((out['vendor'], out['status']), ('google', 'limit_reached'))
         self.assertEqual(self.coverage(), {
-            'c1': ('large', self.LARGE, self.LARGE, [], ['review-google'], False, []),
-            'c2': ('large', self.LARGE, self.LARGE[:2], ['review-google'], [], False, [])})
+            'c1': ('critical', self.FULL, self.FULL, [], ['review-google'], False, []),
+            'c2': ('critical', self.FULL, self.FULL[:2], ['review-google'], [], False, [])})
         first = self.call('stats')[1]['panels'][0]
         self.assertEqual((first['usable_vendors'], first['fallbacks']), (
             ['anthropic', 'openai'], [{'role': 'review-google', 'instead_of': 'google', 'ran_on': 'anthropic'}]))
@@ -3501,9 +3523,9 @@ os._exit(0)
             self.log_run(out['run_dir'])
         for seat in ('review-openai', 'review-google'):
             self.review(batch, seat)
-        self.assertEqual(self.coverage(), {'c1': ('large', self.LARGE, self.LARGE[:1], self.LARGE[1:], [], False, [])})
+        self.assertEqual(self.coverage(), {'c1': ('critical', self.FULL, self.FULL[:1], self.FULL[1:], [], False, [])})
         self.assertEqual(self.coverage('--tag', 'eval-1'),
-                         {'c1': ('large', self.LARGE, self.LARGE[1:], self.LARGE[:1], [], False, [])})
+                         {'c1': ('critical', self.FULL, self.FULL[1:], self.FULL[:1], [], False, [])})
         out = self.call('stats')[1]
         self.assertEqual((out['runs_counted'], out['runs_by_tag']), (2, {'eval-1': 2}))
         self.assertEqual({key: seat['entries'] for key, seat in out['seats'].items()},
@@ -3533,9 +3555,33 @@ os._exit(0)
             unknown('none', None, no_tier), unknown('one', None, no_tier),
             unknown('two', None, 'review_tier differs between runs'), unknown('odd', None, no_tier),
             unknown('author', 'large', 'author_vendor is not a known vendor'),
-            ('sure', 'large', self.LARGE, self.LARGE, [], [], True, []),
+            ('sure', 'large', self.FULL, self.FULL, [], [], True, []),
             unknown('split', 'large', unclear), unknown('split', 'large', unclear),
             unknown('lacks', 'large', 'an identifier is missing', unclear), unknown('lacks', 'large', unclear)])
+
+    def test_a_round_from_before_the_seats_changed_is_judged_by_the_seats_it_had(self):
+        # Fails if an old full panel turns incomplete, if a new round is measured against the old seats, or if a
+        # question sent on to a full seat changes which seats the round needed.
+        ids = {'panel_id': 'p1', 'task_id': 't1', 'project_id': 'project-1', 'author_vendor': 'anthropic'}
+        def round_of(checkpoint, tier, *roles):
+            return [self.legacy_row(f'{checkpoint}-{role}', role=role, vendor=role.split('-')[1], model='m',
+                                    **ids, checkpoint=checkpoint, review_tier=tier) for role in roles]
+        haiku, sol, helium = 'review-anthropic-light', 'review-openai-light', 'review-google-light'
+        large = [haiku, sol, 'review-google']
+        self.write_rows(*round_of('old-large', 'large', *self.FULL), *round_of('old-medium', 'medium', sol, helium),
+                        *round_of('old-part', 'large', *self.FULL[:2]), *round_of('new-large', 'large', *large),
+                        *round_of('new-part', 'large', haiku, 'review-google'), *round_of('new-medium', 'medium', haiku, sol),
+                        *round_of('asked-on', 'large', *large, 'review-openai'),
+                        *round_of('wide', 'medium-wide', haiku, sol, helium))
+        self.assertEqual(self.coverage(), {
+            'old-large': ('large', self.FULL, self.FULL, [], [], True, []),
+            'old-medium': ('medium', [sol, helium], [sol, helium], [], [], True, []),
+            'old-part': ('large', self.FULL, self.FULL[:2], self.FULL[2:], [], False, []),
+            'new-large': ('large', large, large, [], [], True, []),
+            'new-part': ('large', large, [haiku, 'review-google'], [sol], [], False, []),
+            'new-medium': ('medium', [haiku, sol], [haiku, sol], [], [], True, []),
+            'asked-on': ('large', large, large, [], [], True, []),
+            'wide': ('medium-wide', [haiku, sol, helium], [haiku, sol, helium], [], [], True, [])})
 
     def test_brief_from_stdin_and_required_file_outside_cwd_is_refused(self):
         done = self.call('run', '--role', 'lookup', '--cwd', str(self.repo), '--brief-file', '-', stdin='find x')

@@ -43,7 +43,7 @@ ACCESS = ('read', 'write', 'scratch-write')
 VENDORS = ('anthropic', 'openai', 'google')
 # What the caller may record about a run. The launcher copies these and never acts on them.
 LABELS = ('task_id', 'checkpoint', 'panel_id', 'tag', 'review_tier', 'author_vendor')
-REVIEW_TIERS = ('medium', 'large')   # a small change has no review seats
+REVIEW_TIERS = ('medium', 'medium-wide', 'large', 'critical')   # a small change has no review seats
 LABEL = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}')
 # Common credential shapes, as a guard against a slip. It cannot recognise every secret.
 SECRET_LABEL = re.compile(r'(?:^|[._-])(?:(?:sk|pk|rk)[-_]|gh[opusr]_|github_pat_|glpat-|xox[a-z]-|AKIA|ASIA|AIza|eyJ)'
@@ -2712,20 +2712,46 @@ def cmd_scratch(args):
     return 0
 
 
+FULL_SEATS = {vendor: f'review-{vendor}' for vendor in VENDORS}
+LIGHT_SEATS = {vendor: f'review-{vendor}-light' for vendor in VENDORS}
+
+
 def panel_for(tier, author):
-    # Medium reviews are the frequent ones, so the cross-vendor seats use their lighter roles there.
-    large = {'anthropic': 'review-anthropic', 'openai': 'review-openai', 'google': 'review-google'}
-    medium = {'anthropic': 'review-anthropic', 'openai': 'review-openai-light', 'google': 'review-google-light'}
-    if tier == 'small':
-        return []
+    """The review seats of a tier. The light seats cost least, so the full ones are kept for where they add most."""
+    if tier == 'critical':
+        return list(FULL_SEATS.values())
+    if tier == 'large':
+        return [LIGHT_SEATS['anthropic'], LIGHT_SEATS['openai'], FULL_SEATS['google']]
+    if tier == 'medium-wide':
+        return list(LIGHT_SEATS.values())
     if tier == 'medium':
-        return [medium[v] for v in VENDORS if v != author]
-    return [large[v] for v in VENDORS]
+        return [LIGHT_SEATS['anthropic'], LIGHT_SEATS['google' if author == 'openai' else 'openai']]
+    return []
+
+
+def earlier_panel_for(tier, author):
+    """The seats a tier had before December 31, 2026. Only for reading rounds that are already in the log."""
+    if tier == 'large':
+        return list(FULL_SEATS.values())
+    if tier == 'medium':
+        return [seat for vendor, seat in {**LIGHT_SEATS, 'anthropic': FULL_SEATS['anthropic']}.items() if vendor != author]
+    return panel_for(tier, author)
+
+
+def logged_panel_for(tier, author, ran):
+    """The seats a logged round should have had, given the roles that ran: the earlier ones when it used a seat
+    that only they have and none that only today's have."""
+    today, earlier = panel_for(tier, author), earlier_panel_for(tier, author)
+    return earlier if ran & (set(earlier) - set(today)) and not ran & (set(today) - set(earlier)) else today
 
 
 def cmd_panel(args):
     data = load_roles()
     seats = panel_for(args.tier, args.author_vendor)
+    absent = [seat for seat in seats if seat not in data['roles']]
+    if absent:
+        raise WorkerError(f'The role table has no entry for {", ".join(absent)}. This launcher needs the roles.json it '
+                          'was released with, or one that has those roles.')
     present = {vendor: bool(find_binary(cls.binaries, cls.extra_dirs)) for vendor, cls in ADAPTERS.items()}
     empty = [s for s in seats if not present[data['roles'][s]['vendor']]]
     standing_in = {}
@@ -2737,7 +2763,9 @@ def cmd_panel(args):
             standing_in[seat] = seat_name(free[0]) if free else 'none: every seat in the chain is limited'
     plan = {'tier': args.tier, 'author_vendor': args.author_vendor, 'seats': seats,
             'empty_seats': empty, 'fallback_standing_in': standing_in,
-            'rule': 'small: local checks; medium: the two vendors that did not write the code, on their lighter seats; large: all three'}
+            'rule': 'small: local checks; medium: the light Anthropic and OpenAI seats, or Anthropic and Google when '
+                    'OpenAI wrote it; medium-wide: all three light seats; large: the light Anthropic and OpenAI seats '
+                    'and the full Google seat; critical: all three full seats'}
     if args.task_id or args.checkpoint or args.panel_id or args.tag:
         # The same labels for every seat's `run`. A label needs no quoting, so this can be pasted.
         # The tier goes with IDs only, and never as a tag: `stats` leaves tagged runs out of ordinary work.
@@ -2855,7 +2883,8 @@ def cmd_tier(args):
                       'scope': scope, 'reasons': reasons, 'files': len(files), 'lines': lines,
                       'test_lines': test_lines, 'test_line_weight': weight,
                       'components': components, 'tests_changed': len(code) != len(files),
-                      'note': 'This is a minimum. Raise it for anything hard to undo; only the user lowers it.'}))
+                      'note': 'This is a minimum. Raise it for anything hard to undo, and to critical when a mistake could '
+                              'lose money or data or open a security hole; only the user lowers it.'}))
     return 0
 
 
@@ -3166,7 +3195,7 @@ def seat_coverage(key, group, uses, others):
              'missing_seats': None, 'filled_by_another_vendor': None, 'complete': None, 'unknown_because': unknown}
     if unknown:
         return found
-    expected = panel_for(found['review_tier'], author)
+    expected = logged_panel_for(found['review_tier'], author, {row['role'] for row in group.values()})
     ran = {seat: {row['vendor'] for run, row in group.items() if row['role'] == seat and uses[run] == 'usable'}
            for seat in expected}
     # A seat is named after its vendor (review-VENDOR...). Another vendor's review fills it but is not that vendor's.
@@ -3284,7 +3313,7 @@ def main():
     scratch.add_argument('--empty', action='store_true', help='Start from an empty folder instead of a copy.')
     scratch.add_argument('--max-copy-mb', type=positive_int, default=500)
     panel = sub.add_parser('panel', help='Name the review seats for a tier and author.')
-    panel.add_argument('--tier', choices=['small', 'medium', 'large'], required=True)
+    panel.add_argument('--tier', choices=['small', *REVIEW_TIERS], required=True)
     panel.add_argument('--author-vendor', choices=VENDORS, default='anthropic')
     add_label_flags(panel)
     tier = sub.add_parser('tier', help='Compute the minimum risk tier from the current diff.')

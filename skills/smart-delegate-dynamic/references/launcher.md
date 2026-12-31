@@ -32,6 +32,7 @@ python3 scripts/worker.py tier --cwd REPO --base HEAD
 - Use the merge base, not `main` itself: once `main` has moved on, comparing with it counts other people's changes too. A range such as `main...HEAD` is refused.
 - Without `--base` the check uses `HEAD`. If nothing is uncommitted it is `blocked`, because the work may already be committed. An explicit `--base HEAD` on a clean checkout reports an empty change as `small`.
 - `base` in the result gives the reference, the commit it stood for and whether you gave it; `scope` says whether commits were counted.
+- The minimum is `small`, `medium` or `large`. `medium-wide` and `critical` depend on what the change could break, which a diff does not show, so the orchestrator chooses them.
 - The minimum tier comes from the components touched, schema or public-interface changes, security or deploy files, size, and whether tests changed.
 - The result shows how many changed lines are in test files. Long new tests alone can make a change large. `tier.test_line_weight` in `roles.json` sets how much a test line counts, and only the user changes it.
 - A renamed file counts once, and both its old and new path are checked for risk. If any Git command fails, the check is `blocked`.
@@ -67,7 +68,7 @@ Labels say what a run was for, so that separate commands can be grouped later. T
 | `--checkpoint` | `checkpoint` | The frozen state under work, such as a commit ID |
 | `--panel-id` | `panel_id` | One round of review: the same value on every seat |
 | `--tag` | `tag` | One word that keeps a batch or evaluation apart. `stats` leaves tagged runs out by default, so do not tag ordinary work |
-| `--review-tier` | `review_tier` | The tier of the review round: `medium` or `large` |
+| `--review-tier` | `review_tier` | The tier of the review round: `medium`, `medium-wide`, `large` or `critical` |
 | `--author-vendor` | `author_vendor` | Who wrote the work: `anthropic`, `openai` or `google` |
 
 - The first four take 1 to 64 ASCII letters, digits, `.`, `_` or `-`, starting with a letter or digit. Paths, spaces and common credential shapes are refused. That check cannot recognise every secret, so use opaque labels such as `task-7` and never put a path, customer name or other private data in one.
@@ -98,15 +99,13 @@ A run's time, step and token limits come from three places, the later winning: `
 | `map`, `plan-ground`, `diagnose-wide` | 900 | 120 | 1,000,000 |
 | Everything else | 900 | 120 | 600,000 |
 
-These were sized from 800 real runs: each is above the largest finished run seen for that role. Before them, one writer run in four outlasted the old 900 seconds and nine died at 60 steps.
-
 The token ceiling counts tokens that were not cache reads, because that is the one count the three vendors report alike: Codex counts cache reads inside its input, and Claude and Antigravity report them apart. The receipt gives both `reported_total_tokens` (as the vendor reports it) and `reported_uncached_tokens`. A run that passes the ceiling keeps its status and gains `over_token_ceiling`.
 
 All paths are Linux paths. Convert Windows paths with `wslpath`.
 
 ### Why effort and seats are rationed
 
-Treat vendor allowances as limited. Check your plan before launching a panel. The default roles conserve Fable for difficult work, use Sol and Luna for volume, and reserve high Google effort for large reviews, wide diagnosis and new builds. Review the defaults in `roles.json`.
+Check available allowances before launching a panel. Reserve Fable for difficult tasks and use Sol and Luna for volume. Medium reviews pair Haiku with Sol, or with Helium when OpenAI wrote the change. Medium-wide reviews use all three light seats. Large reviews pair Haiku and Sol with Neon. Critical reviews use all three full seats.
 
 ## Advice roles
 
@@ -282,7 +281,7 @@ Counts cannot be negative, `--unique` cannot exceed `--confirmed`, and `--confir
 - **Unknown is not zero.** `uncached_tokens` adds up `reported_uncached_tokens` only. A `runs_without_…` count says how many runs lacked a figure, and a total is null when every run did.
 - **Older rows still count.** Confirmed findings with no source are shown as `confirmed_without_source`, not as confirmed. If an older run's record is gone, its cost is added as reported and counted under `runs_with_possibly_cumulative_cost`.
 - **Panels.** Logged runs of review roles are grouped only when `panel_id`, `checkpoint`, `task_id`, project and `author_vendor` all match; `missing_identifiers` names any that were absent. A vendor is usable with a `reported_complete` run and partial with `needs_attention`. Other statuses, and outcomes `rejected` and `unused`, do not count. A fallback counts for the vendor that ran. A resumed review is not a repeat.
-- **Seats of a panel.** `expected_seats` are the ones `panel` names for the round's `review_tier` and author. `filled_seats` have a usable review from any vendor; `missing_seats` have none, or only a partial one. `filled_by_another_vendor` names filled seats whose own vendor gave no usable review, so do not report that round as full vendor coverage. `complete` is true only when no seat is missing or filled by another vendor. All of these are null when an identifier is missing, the runs disagree on tier or author, or a run has no tier; `unknown_because` says which. They are never worked out from the number of runs.
+- **Seats of a panel.** `expected_seats` are the ones `panel` names for the round's `review_tier` and author. The seats changed on December 31, 2026. A round that ran a seat only the earlier plan had, and none that only today's has, is judged by the earlier plan. Any other round is judged by today's. `filled_seats` have a usable review from any vendor; `missing_seats` have none, or only a partial one. `filled_by_another_vendor` names filled seats whose own vendor gave no usable review, so do not report that round as full vendor coverage. `complete` is true only when no seat is missing or filled by another vendor. All of these are null when an identifier is missing, the runs disagree on tier or author, or a run has no tier; `unknown_because` says which. They are never worked out from the number of runs.
 
 `stats` prints no working directory, note or raw log, and an identifier that is an absolute path is shown as a digest.
 
@@ -294,8 +293,8 @@ A role in `roles.json` may list `fallback` seats, tried in order. Each names a v
 |---|---|---|
 | `map`, `plan-ground` | Opus, medium | Next-best repository Q&A after Neon |
 | `diagnose-wide` | Opus, high | Top debugging score among the rest |
-| `review-google-light` | Opus, high | Keeps Fable's share for large work |
-| `review-google` | Fable, high, then Opus, high | Fable differs from both other large-review seats |
+| `review-google-light` | Opus, high | Haiku and Sol are already seated. Keeps Fable's share for large work |
+| `review-google` | Fable, high, then Opus, high | Fable differs from every other seat on large and critical reviews |
 | `build-new` | Fable, high, then Opus, high | General visual polish |
 | `write-hard` | Fable, high | When Opus reaches its limit |
 | `plan-open` | Opus, high | When Fable reaches its limit |
