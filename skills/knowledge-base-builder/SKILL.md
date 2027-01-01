@@ -32,15 +32,22 @@ docs/                      (named kb/ when docs/ is a published site)
   log/                     dated records; never current
   legacy/                  inherited pages nobody has checked yet
 plans/                     work in progress and handoffs; deleted when done
-  backlog.md  friction.md
-tools/kb.py                the check script, copied from this skill
+  to-ask/                  one small file per question that waits for someone
+  backlog/                 one per open item with no active plan
+  friction/                one per mistake an agent made
+tools/kb.py  kb_page.py    the check script and the page maker, copied from this skill
+kb-overview/index.html     the knowledge base as one web page for people; made at every check, never committed
 ```
 
 ## How to use this skill
 
 Review project commands before running them. Only use `--run-generated` when you trust the commands in `kb.json` and have permission to execute them. The ordinary check leaves them disabled.
 
-1. **See what exists.** A project with no `AGENTS.md`, no knowledge base folder or no check command in `AGENTS.md` has not been set up: start with the onboarding page. If the owner only stated a rule, record that and offer the rest; do not move or delete files for it. Otherwise run that command and read the output. An open `plans/onboarding.md` means set-up stopped part-way: finish it.
+1. **See what exists.** A project with no `AGENTS.md`, no knowledge base folder or no check command in `AGENTS.md` has not been set up: start with the onboarding page. Otherwise run that command and read the output. An open `plans/onboarding.md` means set-up stopped part-way: finish it.
+
+   **If the owner only told you a rule or a decision,** do this and no more:
+   - The project is set up: `AGENTS.md` says what to do, under "What the owner tells you". You need no page of this skill for it.
+   - It is not: write it where the next session will look. Add one line to every instruction file the project has (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`), and make an `AGENTS.md` with that line if there is none: what they said, their reason if they gave one, `Source: owner, <date>`. Change nothing else in those files, make no others and run no check. Then offer the rest in one sentence.
 2. **Pick the reference for the job** below. Open the others only where it sends you.
 3. **Do the work in small edits,** by the rules in [references/layout.md](references/layout.md), "What a page says".
 4. **Run the check and fix every error.** Warnings ask for a look.
@@ -57,7 +64,7 @@ Review project commands before running them. Only use `--run-generated` when you
 | Write or fix `AGENTS.md`; run the check automatically; a competing instruction file; red-line enforcement | [references/entry-file.md](references/entry-file.md) |
 | Where does this page, folder or fact go? Naming; the form of an index and a page; what a page says | [references/layout.md](references/layout.md) |
 | A file is over a size limit; when to split, nest or fold back; settings in `kb.json` | [references/growth.md](references/growth.md) |
-| Add, change, move, split, merge or remove a page; open, hand off or close a plan; retire a project | [references/operations.md](references/operations.md) |
+| Add, change, move, split, merge or remove a page; open, hand off or close a plan; point to another knowledge base; put the page for people on a website; retire a project | [references/operations.md](references/operations.md) |
 | Where each tool looks for files; installing the owner's skills; agent memory | [references/tools-and-memory.md](references/tools-and-memory.md) |
 | The project's product is itself a knowledge base or wiki | [references/product-kb.md](references/product-kb.md) |
 | Periodic review; when to revise this standard | [references/upkeep.md](references/upkeep.md) |
@@ -75,7 +82,7 @@ Do not ask about the rest: areas, indexes, file names, splits and settings are y
 
 ## The check script
 
-`scripts/kb.py` in this skill is copied into each project as `tools/kb.py`. It reports, and never moves, splits or deletes.
+`scripts/kb.py` and `scripts/kb_page.py` in this skill are copied into each project's `tools/`. The check reports, and never moves, splits or deletes. With `kb_page.py` beside it, it also makes the page for people anew at each run: every page and how they link, and what waits for an answer, is under way or was decided ([references/layout.md](references/layout.md), "The page for people").
 
 ```
 python3 tools/kb.py check             errors fail; warnings ask for a look
@@ -85,6 +92,7 @@ python3 tools/kb.py sync-index        show index lines that differ from page des
 python3 tools/kb.py reviewed <page>   record that a page was read against what it tracks
 python3 tools/kb.py inventory         list every agent-facing file
 python3 tools/kb.py pin <file> --origin <url>   record a source's origin, date and hash
+python3 tools/kb_page.py --open       make the page for people now and open it
 ```
 
 Where `python3` is not found in a shell, run the same command with `python` or `py -3`.

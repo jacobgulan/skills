@@ -16,6 +16,7 @@ agent decides.
 from __future__ import annotations
 
 import argparse
+import copy
 import datetime as dt
 import hashlib
 import json
@@ -26,9 +27,10 @@ import sys
 import time
 import unicodedata
 from pathlib import Path
+from typing import NamedTuple
 from urllib.parse import unquote
 
-__version__ = "1.7.0"
+__version__ = "1.9.0"
 
 DEFAULTS = {
     "entry_file": "AGENTS.md",
@@ -49,9 +51,28 @@ DEFAULTS = {
 }
 
 KIND_DIRS = ("decisions", "sources", "generated", "log")
+OTHER_TOOLS = {".github/copilot-instructions.md": "GitHub Copilot", ".cursorrules": "Cursor", ".windsurfrules": "Windsurf"}
+POINTER = "Read AGENTS.md and follow it."  # all that another tool's own file should say
+OUTDATED_IN_FULL = 10  # more warnings than this about pages older than what they track are printed as a list
 SETUP_PLANS = ("onboarding.md", "kb-onboarding.md")
-UNRULED_CORRECTIONS = 3  # lines in friction.md, with no rule defined, before the check speaks up
+ITEM_FOLDERS = ("to-ask", "backlog", "friction")  # under plans/: one small file per item, so that parallel branches do not clash
+RULE_NAME = r"(?:\d+|[0-9]*[a-z][a-z0-9]*(?:-[a-z0-9]+)+)(?![\w\-])"  # after the prefix: a number, or two words and more
+UNRULED_CORRECTIONS = 3  # mistakes noted, with no rule defined, before the check speaks up
 HOOK_ITEMS, HOOK_WIDTH = 5, 300  # what a session-start hook prints: items of each kind, characters of each
+TOOL_SETTINGS = (".mcp.json", ".codex/config.toml", ".agents/mcp_config.json")  # where a project sets up tools for its agents
+KEYS = {  # what a password or key looks like, for the kinds that can be told from their shape alone
+    "an AWS access key": r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b",
+    "a GitHub token": r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_\w{60,})",
+    "a GitLab token": r"\bglpat-[\w-]{20,}",
+    "a Slack token": r"\bxox[abeprs]-[\w-]{20,}",
+    "a Stripe key": r"\b[rs]k_live_[A-Za-z0-9]{16,}",
+    "a Google key": r"\bAIza[\w-]{35}(?![\w-])",
+    "an AI provider's key": r"\bsk-(?:ant-|proj-)[\w-]{24,}",
+    "an npm token": r"\bnpm_[A-Za-z0-9]{36}\b",
+    "a private key": r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----\s+[A-Za-z0-9+/=]{20}",
+}
+CLASH_RE = re.compile(r"(?ms)^<{7} [^\n]*\n.*?^={7}\r?\n.*?^>{7} ")  # what git leaves where two branches changed the same lines
+TOOL_COMMENT_RE = re.compile(r"(?i)^(?:prettier|markdownlint|textlint|vale|cspell|spell-?check|toc|doctoc|eslint|lint)\b|^/?[\w:-]+$|^\W*$")  # a comment for another program
 AUTHORITIES = ("owner", "code", "practice", "sources")
 SKIP_WALK = {
     ".git", "node_modules", ".venv", "venv", "dist", "build", "target",
@@ -84,18 +105,49 @@ BREAK_RE = re.compile(r"^\s*([-*_])(?:\s*\1){2,}\s*$")
 
 # ---------------------------------------------------------------- reporting
 
+class Outdated(NamedTuple):
+    """A page that is older than something it tracks, with the warning that says so."""
+    page: str
+    item: str
+    owners: bool
+    warning: str
+
+
 class Report:
     def __init__(self) -> None:
         self.errors: list[str] = []
         self.warnings: list[str] = []
         self.unrecorded: list[str] = []  # the warnings about set-up left open and the owner's words
         self.questions: list[str] = []  # waiting for a person's answer; shown, never counted as a fault
+        self.outdated: list[Outdated] = []  # the warnings about a page older than what it tracks, once more in parts
 
     def error(self, where: object, msg: str) -> None:
         self.errors.append(f"{where}: {msg}")
 
     def warn(self, where: object, msg: str) -> None:
         self.warnings.append(f"{where}: {msg}")
+
+    def warn_outdated(self, page: str, item: str, owners: bool, msg: str) -> None:
+        self.warn(page, msg)
+        self.outdated.append(Outdated(page, item, owners, self.warnings[-1]))
+
+    def warning_lines(self) -> list[str]:
+        """The warnings as printed. In a busy repository hundreds of pages can be older
+        than the code they follow, and the same advice after each buries the rest: then
+        the advice stands once, above one line for each page."""
+        if len(self.outdated) <= OUTDATED_IN_FULL:
+            return self.warnings
+        in_full = {entry.warning for entry in self.outdated}
+        lines = [warning for warning in self.warnings if warning not in in_full]
+        for owners, advice in ((True, "Owner's pages older than what they track. If the two disagree, report it to the owner and do not edit the page to match; if they still agree, run `kb.py reviewed <page>` and tell the owner in one line:"),
+                               (False, "Pages older than what they track. Take those your work touches now and leave the rest for a review: read the page against it, correct what is no longer true, or run `kb.py reviewed <page>` if nothing needs changing:")):
+            pages: dict[str, list[str]] = {}
+            for entry in self.outdated:
+                if entry.owners == owners:
+                    pages.setdefault(entry.page, []).append(f"`{entry.item}`")
+            if pages:
+                lines += [advice, *(f"  {page}: {', '.join(items)}" for page, items in pages.items())]
+        return lines
 
     def warn_unrecorded(self, where: object, msg: str) -> None:
         """A warning that comes before the others, and that a session-start hook shows."""
@@ -390,6 +442,35 @@ def hide_comments(text: str) -> str:
     return COMMENT_RE.sub(lambda m: re.sub(r"[^\n\r\x0b\x0c\x1c\x1d\x1e\x85  ]", " ", m.group(0)), text)
 
 
+def unfit(text: str) -> list[str]:
+    """What must be taken out of a text before anyone else reads it; the key itself is never repeated."""
+    found = [f"holds what looks like {name}. Make it useless first (withdraw it where it was issued), then take it out and write only the name of the setting that holds the new one. It stays in git's history, so taking it out is not enough"
+             for name, shape in KEYS.items() if any("EXAMPLE" not in match.group(0) for match in re.finditer(shape, text))]
+    if CLASH_RE.search(text):
+        found.append("still holds both versions of lines that two branches changed (between `<<<<<<<` and `>>>>>>>`); keep what is right and delete the marks. Two versions of a rule are a question for the owner")
+    return found
+
+
+def hidden_text(text: str) -> list[int]:
+    """The lines on which a comment starts that says something; those inside code and those for another program are left out."""
+    lines, fence = [], ""
+    for line in text.splitlines():
+        mark = re.match(r"\s*(```+|~~~+)", line)
+        if mark and not fence:
+            fence = mark.group(1)[:3]
+        elif mark and mark.group(1).startswith(fence):
+            fence = ""
+            line = ""
+        lines.append("" if fence else INLINE_CODE_RE.sub(lambda m: " " * len(m.group(0)), line))
+    plain = "\n".join(lines)
+    found = []
+    for match in COMMENT_RE.finditer(plain):
+        said = norm(match.group(0).removeprefix("<!--").removesuffix("-->"))
+        if not TOOL_COMMENT_RE.match(said):
+            found.append(plain.count("\n", 0, match.start()) + 1)
+    return found
+
+
 def visible_lines(text: str, mask_inline: bool = True) -> list[str]:
     """One string per line of `text`, with comments and fenced blocks blanked.
     With mask_inline, inline code becomes spaces of the same length, so a
@@ -481,6 +562,23 @@ def index_entries(folder: Path, text: str) -> list[Entry]:
     return entries
 
 
+def place_in_index(name: str, groups: list[list[tuple[int, str]]], lines: list[str]) -> int | None:
+    """The line a new page goes before: in the group whose pages share its
+    prefix, or in the only group, by file name. None when no group is its own."""
+    groups = [group for group in groups if group]
+    alike = [group for group in groups if any(other.split("-")[0] == name.split("-")[0] for _, other in group)]
+    if not alike and len(groups) != 1:
+        return None
+    group = (alike or groups)[0]
+    after = next((line for line, other in group if other > name), None)
+    if after is not None:
+        return after
+    end = group[-1][0] + 1
+    while end < len(lines) and lines[end].strip() and not ENTRY_RE.match(lines[end]) and not lines[end].startswith("#"):
+        end += 1  # the last entry may go on over more lines
+    return end
+
+
 def load_manifest(path: Path) -> dict | None:
     """The `files` table of a sources manifest; None when it is malformed."""
     if not path.is_file():
@@ -552,7 +650,7 @@ def case_slip(root: Path, base: Path, target: str, seen: dict | None = None) -> 
 
 
 def resolve(base: Path, target: str) -> Path:
-    return Path(str((base / target).resolve()))
+    return Path(str((base / target.replace(chr(0), "")).resolve()))
 
 
 # ---------------------------------------------------------------- change times
@@ -586,11 +684,11 @@ class Clock:
         code, out = self._run(*args)
         return out if code == 0 else ""
 
-    def _names(self, *args: str) -> list[str] | None:
+    def _names(self, *args: str, wait: int = 60) -> list[str] | None:
         """The NUL-separated output of a git command, untouched; None when it fails."""
         try:
             done = subprocess.run(["git", "-C", str(self.root), "-c", "core.quotepath=off", *args],
-                                  capture_output=True, timeout=60)
+                                  capture_output=True, timeout=wait)
         except (OSError, subprocess.SubprocessError):
             return None
         if done.returncode != 0:
@@ -788,6 +886,8 @@ class Checker:
         self.listings: dict = {}  # folder listings, read once per run
         self.has_tracks = False
         self.retired = False
+        self.brief = False  # for the start of a session: what only a slow look would find is left out
+        self.gone: dict[str, list[tuple[Path, str, bool]]] = {}  # folders at the top that are not there, and who names a path in one
         self.today = dt.date.today()
 
     def r(self, path: Path) -> str:
@@ -807,11 +907,48 @@ class Checker:
         else:
             self.rep.error(self.r(self.cfg.kb), "no knowledge base folder; create it with its first real page and an index.md")
             self.collect_links()
+        self.check_gone()
+        self.check_text()
         self.check_plans()
         has_rules = self.check_ids()
         self.check_setup()
         self.check_owner_words(has_rules)
         return self.rep
+
+    # -- what must not stand in any file
+
+    def texts(self) -> list[Path]:
+        """Every text file of the knowledge base, old and dated ones included, the entry file and the plans."""
+        found = [self.cfg.entry] if self.cfg.entry.is_file() else []
+        for place in (self.cfg.kb, self.cfg.plans):
+            found += [path for path in (self.walk_files(place) if place.is_dir() else []) if path.suffix.lower() in (".md", ".txt", ".json", ".yml", ".yaml", ".csv")]
+        return [path for path in dict.fromkeys(found) if not path.is_symlink()]
+
+    def check_text(self) -> None:
+        """Keys, two versions of the same lines, and text that people do not see."""
+        for path in self.texts():
+            try:
+                text = read(path)
+            except OSError:
+                continue
+            for problem in unfit(text):
+                self.rep.error(self.r(path), problem)
+            if path.suffix != ".md" or (self.cfg.kb / "sources") in path.parents or (self.cfg.kb / "generated") in path.parents:
+                continue
+            for number in hidden_text(text)[:3]:
+                self.rep.warn(self.r(path), f"line {number} holds a comment, which agents read and people never see; write it as ordinary text, or take it out")
+
+    def check_gone(self) -> None:
+        """A path whose first folder is not there is mostly no path at all, such as `text/html`. Git knows the ones that were."""
+        if not self.gone or self.brief or not self.clock.git:
+            return
+        names = self.clock._names("log", "--no-renames", "--diff-filter=D", "--name-only", "--format=", "-z", "--relative", "--",
+                                  *(f":(literal){first}" for first in sorted(self.gone)), wait=10)
+        were = {name.strip("\n") for name in names or [] if name.strip("\n")}
+        folders = {name[:at] for name in were for at in (found.start() for found in re.finditer("/", name))}
+        for source, token, error in (one for named in self.gone.values() for one in named):
+            if token.rstrip("/") in were or token.rstrip("/") in folders:
+                (self.rep.error if error else self.rep.warn)(self.r(source), f"names `{token}`, which was in this project and is gone, with its whole folder `{token.split('/', 1)[0]}/`; name the place it moved to, or remove the line (an owner's line only with their word)")
 
     # -- instruction files
 
@@ -862,7 +999,7 @@ class Checker:
                     rep.warn(self.r(path), "only Claude Code loads this, beside AGENTS.md; move what it says into AGENTS.md and delete it")
                 else:
                     rep.warn(self.r(path), "nested instruction file; not every tool loads it. It must not carry a rule that has to hold")
-        extras = [".claude/rules", ".agents/rules", ".agent/rules", ".cursor/rules"]
+        extras = [".claude/rules", ".agents/rules", ".agent/rules", ".cursor/rules", ".github/instructions", ".windsurf/rules"]
         if self.retired:
             extras += [".claude/skills", ".agents/skills"]
         for extra in extras:
@@ -876,6 +1013,21 @@ class Checker:
                 rep.error(extra + "/", "a retired project must not keep live rules or skills; delete this folder")
             else:
                 rep.warn(extra + "/", "per-tool rules; the other tools never see them. Anything that must hold belongs in AGENTS.md")
+
+        for extra, tool in OTHER_TOOLS.items():
+            path = root / extra
+            if not path.is_file():
+                continue
+            if self.retired:
+                rep.error(extra, "a retired project must not keep live rules; delete this file")
+                continue
+            try:
+                pointer = norm(read(path)) == norm(POINTER)
+            except OSError:
+                rep.warn(extra, f"could not be read; {tool} loads it, so see that it does not contradict AGENTS.md")
+                continue
+            if not pointer:
+                rep.warn(extra, f"only {tool} loads this; the other tools never see it, and it can contradict them unnoticed. Move what must hold into AGENTS.md, and delete this file or make its whole content the one line `{POINTER}`")
 
         if self.ancestors:
             home = Path.home()
@@ -939,6 +1091,11 @@ class Checker:
                 first = token.split("/", 1)[0]
                 top = [name for name in listing(self.root, self.listings) if nfc(name).lower() == nfc(first).lower()]
                 if first in ("", ".", "..") or not top:
+                    history = any((self.cfg.kb / kind) in source.parents for kind in ("decisions", "log", "legacy"))
+                    if not top and "." not in first and ":" not in first and first and not history and not self.clock.ignored(self.root / token):
+                        self.gone.setdefault(first, []).append((source, token, error))
+                    continue
+                if self.comes_and_goes(self.root / token.rstrip("/")):
                     continue
                 real, slip = true_path(self.root, self.root, token, self.listings)
                 if real is not None and not slip:
@@ -954,6 +1111,10 @@ class Checker:
                 else:
                     msg = f"names `{token}`, which does not exist; fix the path or remove the line (a red line is removed only by the owner)"
                 (self.rep.error if error else self.rep.warn)(self.r(source), msg)
+
+    def comes_and_goes(self, path: Path) -> bool:
+        """True for a folder in plans/ that is there only while it holds an item."""
+        return path.parent == self.cfg.plans and path.name in ITEM_FOLDERS
 
     # -- links
 
@@ -993,7 +1154,7 @@ class Checker:
                 if slip:
                     msg = f"link to `{target}` differs in letter case from the real name `{slip}`; it works on Windows and macOS and breaks on Linux. Match the name exactly"
                     (self.rep.error if level == "error" else self.rep.warn)(self.r(path), msg)
-                elif not dest.exists():
+                elif not dest.exists() and not self.comes_and_goes(dest):
                     msg = f"link to `{target}` does not resolve; fix it in this file"
                     (self.rep.error if level == "error" else self.rep.warn)(self.r(path), msg)
             labels = {m.group(1).strip().lower() for m in REF_DEF_RE.finditer(prose)}
@@ -1019,7 +1180,7 @@ class Checker:
                     continue
                 if slip:
                     self.rep.warn(self.r(path), f"link to `{target}` differs in letter case from the real name `{slip}`; it works on Windows and macOS and breaks on Linux")
-                elif not dest.exists():
+                elif not dest.exists() and not self.comes_and_goes(dest):
                     self.rep.warn(self.r(path), f"link to `{target}` does not resolve; the page it pointed to moved or is gone")
 
     # -- knowledge base structure
@@ -1155,6 +1316,11 @@ class Checker:
                 msg = f"line for `{page.name}` differs from the page's own description; run `sync-index --write`"
                 (rep.warn if self.worker else rep.error)(self.r(index), msg)
 
+        for page in pages:
+            home = next((sub for sub in subareas if page.stem == sub.name or page.stem.startswith(sub.name + "-")), None)
+            if home:
+                rep.warn(self.r(page), f"stands beside `{home.name}/`, where its name says it belongs; move it there, or rename it if it is about something else")
+
         for sub in subareas:
             if (sub / "index.md") not in listed and index.is_file():
                 msg = f"does not list `{sub.name}/`; add `- [{sub.name}/]({sub.name}/index.md): <what belongs there>`"
@@ -1170,6 +1336,8 @@ class Checker:
                     hint = "; candidate folders by shared filename prefix: " + ", ".join(f"`{k}/` ({v} pages)" for k, v in clusters)
                 elif clusters:
                     hint = "; this folder cannot nest further, so candidates become sibling folders of the parent: " + ", ".join(f"`{k}/` ({v} pages)" for k, v in clusters)
+                elif depth == 1 and len(subareas) > len(pages):
+                    hint = "; most of them are folders, so what may be split is the whole area, into two at the top level with the same authority"
                 else:
                     hint = "; no group of pages shares a prefix, so there may be nothing to split yet"
                 rep.warn(self.r(index), f"{entries} entries, {size} bytes: time to look at splitting{hint}. Do it as its own task, never inside another one")
@@ -1212,6 +1380,8 @@ class Checker:
             except ValueError:
                 shown = stale if isinstance(stale, str) and stale else "(empty)"
                 rep.error(self.r(page), f"stale_after `{shown}` is not a date (YYYY-MM-DD)")
+        if page.name == "other-knowledge-bases.md":
+            self.check_elsewhere(page)
         tracks = front.get("tracks")
         if isinstance(tracks, str):
             tracks = [tracks]
@@ -1220,6 +1390,18 @@ class Checker:
         elif front.get("reviewed"):
             rep.error(self.r(page), "`reviewed:` only has meaning beside `tracks:`; remove it")
         return description
+
+    def check_elsewhere(self, page: Path) -> None:
+        """The page that names the other knowledge bases: can a reader, or an agent, find the way from it?"""
+        set_up = "".join(read(self.root / name) for name in TOOL_SETTINGS if (self.root / name).is_file())
+        for entry in re.split(r"(?m)^## ", "\n".join(visible_lines(read(page), mask_inline=False)))[1:]:
+            title = entry.split("\n", 1)[0].strip()
+            missing = [name for name in ("Answers", "Start at") if not re.search(rf"(?m)^{name}:[ \t]*\S", entry)]
+            if missing:
+                self.rep.warn(self.r(page), f"the entry `{title}` has no line {' and no line '.join(f'`{name}:`' for name in missing)}; nobody can tell from it what to look up there, or where")
+            tool = re.search(r"(?mi)^Tool:.*?\bMCP server `([^`]+)`(.*)$", entry)
+            if tool and "(" not in tool.group(2) and not re.search(rf"(?<![\w-]){re.escape(tool.group(1))}(?![\w-])", set_up):
+                self.rep.warn(self.r(page), f"the entry `{title}` names the MCP server `{tool.group(1)}`, which this project does not set up ({', '.join(TOOL_SETTINGS)}); add it there, or say in brackets after it how each person sets it up")
 
     def owners(self, page: Path) -> bool:
         """Is the page under an area whose authority is the owner?"""
@@ -1277,9 +1459,9 @@ class Checker:
                 continue
             item = entry.text
             if owners:
-                self.rep.warn(where, f"`{item}` changed after this page did. This page is the owner's word: if the two now disagree, report it to the owner and do not edit the page to match. If they still agree, run `kb.py reviewed {where}` and tell the owner in one line")
+                self.rep.warn_outdated(where, item, True, f"`{item}` changed after this page did. This page is the owner's word: if the two now disagree, report it to the owner and do not edit the page to match. If they still agree, run `kb.py reviewed {where}` and tell the owner in one line")
             else:
-                self.rep.warn(where, f"`{item}` changed after this page did; read the page against it and correct what is no longer true. If nothing needs changing, run `kb.py reviewed {where}`")
+                self.rep.warn_outdated(where, item, False, f"`{item}` changed after this page did; read the page against it and correct what is no longer true. If nothing needs changing, run `kb.py reviewed {where}`")
 
     def newer_than(self, entry: Tracked, found: list[Path], page: Path) -> bool:
         """Did what the entry tracks change after the page? Under git the
@@ -1355,6 +1537,10 @@ class Checker:
                 target = records[target][1]
             if target in seen or target not in records or records[target][0] != "accepted":
                 self.rep.error(self.r(page), "its chain of `superseded_by` never reaches an accepted record")
+                continue
+            for source in sorted(self.inbound.get(page, ())):
+                if (source == self.cfg.entry or self.is_current_page(source)) and folder not in source.parents and source not in self.inbound.get(target, ()):
+                    self.rep.warn(self.r(source), f"links to {self.r(page)}, which {target.name} has replaced; if this line says how things are now, bring it in line with the new decision and link that one")
 
     def check_sources(self, folder: Path) -> None:
         manifest_path = folder / "manifest.json"
@@ -1434,14 +1620,24 @@ class Checker:
     def check_plans(self) -> None:
         plans = self.cfg.plans
         if not plans.is_dir():
-            self.rep.warn(self.r(plans), "no plans folder; work in progress and handoffs have no home every tool can read")
+            if not self.cfg.entry.is_file() or f"{self.r(plans)}/" not in read(self.cfg.entry):
+                self.rep.warn(self.r(plans), "no plans folder, and the entry file does not name one; work in progress and handoffs have no home every tool can read")
             return
-        backlog = plans / "backlog.md"
-        if backlog.is_file() and len(backlog.read_bytes()) > self.cfg.caps["backlog"]:
-            self.rep.warn(self.r(backlog), "over its cap; close or drop items with the owner")
+        for place in (plans / "backlog.md", plans / "backlog", plans / "to-ask"):
+            files = [place] if place.is_file() else self.item_files(place)
+            if sum(len(path.read_bytes()) for path in files) > self.cfg.caps["backlog"]:
+                self.rep.warn(self.r(place), "over its cap; close or drop items with the owner")
+        old_list = plans / "friction.md"
+        notes = [old_list] if old_list.is_file() else []
+        notes += self.item_files(plans / "friction")
+        if sum(len(path.read_bytes()) for path in notes) > self.cfg.caps["backlog"]:
+            self.rep.warn(self.r(notes[0] if len(notes) == 1 else plans / "friction"), "over its cap; turn what happened twice into a rule or a check, tell the owner how often they had to repeat themselves, and delete the notes that led to a fix or never came back")
+        folders = [plans / kind for kind in ITEM_FOLDERS]
+        for path in (p for folder in folders for p in self.item_files(folder) if not self.item_text(p)):
+            self.rep.warn(self.r(path), "says nothing; write the item in it, or delete it")
         limit = self.cfg.thresholds["stale_plan_days"] * 86400
         for plan in sorted(plans.rglob("*.md")):
-            if plan.name in ("backlog.md", "friction.md"):
+            if plan.name in ("backlog.md", "friction.md") or any(folder in plan.parents for folder in folders):
                 continue
             first = next((line for line in read(plan).splitlines() if line.strip() and not line.startswith("#")), "")
             if "working plan" not in first.lower():
@@ -1449,7 +1645,7 @@ class Checker:
             stamp = self.clock.changed(plan)
             if stamp and time.time() - stamp > limit:
                 days = int((time.time() - stamp) // 86400)
-                self.rep.warn(self.r(plan), f"untouched for {days} days; finish it, or move its open actions to backlog.md and delete it. A plan that is waiting on something says what and until when")
+                self.rep.warn(self.r(plan), f"untouched for {days} days; finish it, or give each open action a file in {self.r(plans)}/backlog/ and delete it. A plan that is waiting on something says what and until when")
 
     # -- set-up left open, the owner's words where no agent follows them, open questions
 
@@ -1457,7 +1653,7 @@ class Checker:
         for name in SETUP_PLANS:
             plan = self.cfg.plans / name
             if plan.is_file():
-                self.rep.warn_unrecorded(self.r(plan), "set-up is still open. Finish its steps, move each question still open to the `To ask` list in backlog.md, and delete it; recording what the owner decides never waits for this. If this plan is about the product and not about setting up the knowledge base, rename it")
+                self.rep.warn_unrecorded(self.r(plan), f"set-up is still open. Finish its steps, give each question still open a file in {self.r(self.cfg.plans)}/to-ask/, and delete it; recording what the owner decides never waits for this. If this plan is about the product and not about setting up the knowledge base, rename it")
         if not self.cfg.entry.is_file():
             return
         headings = 0
@@ -1466,7 +1662,7 @@ class Checker:
             if headings > 1:
                 break  # only what stands under the title speaks for the whole file
             if PROVISIONAL_RE.search(line) and not ENTRY_RE.match(line):
-                self.rep.warn_unrecorded(self.r(self.cfg.entry), "calls itself provisional, so an agent may discount every line in it. Record what the owner has already decided, put what is still open in the `To ask` list in backlog.md, and remove the line")
+                self.rep.warn_unrecorded(self.r(self.cfg.entry), f"calls itself provisional, so an agent may discount every line in it. Record what the owner has already decided, give each question still open a file in {self.r(self.cfg.plans)}/to-ask/, and remove the line")
                 break
 
     def check_owner_words(self, has_rules: bool) -> None:
@@ -1477,16 +1673,31 @@ class Checker:
         if stray:
             names = ", ".join(stray[:3]) + (f" and {len(stray) - 3} more" if len(stray) > 3 else "")
             self.rep.warn_unrecorded(self.r(log), f"{len(stray)} record(s) of the owner's words that no page in an area, and no decision, links to ({names}). A link from {self.r(self.cfg.entry)} is not enough: agents are told nothing in log/ is current. Put each decision that still holds on the rules page, or on the page that describes the subject, and link the record there")
-        friction = self.cfg.plans / "friction.md"
-        lines = self.list_items(friction)
-        if len(lines) >= UNRULED_CORRECTIONS and not has_rules:
-            self.rep.warn(self.r(friction), f"{len(lines)} line(s) here and no rule on any rules page. Agents are not told to follow this file: move each line that is the owner's decision to the rules page; if none is, leave them")
+        friction, folder = self.cfg.plans / "friction.md", self.cfg.plans / "friction"
+        notes = [path for path in self.item_files(folder) if self.item_text(path)]
+        noted = len(self.list_items(friction)) + len(notes)
+        if noted >= UNRULED_CORRECTIONS and not has_rules:
+            self.rep.warn(self.r(folder if notes else friction), f"{noted} mistake(s) noted here and no rule on any rules page. Agents are not told to follow these notes: move each one that is the owner's decision to the rules page; if none is, leave them")
         self.rep.questions += self.list_items(self.cfg.plans / "backlog.md", under="to ask")
+        self.rep.questions += [f"{self.r(path)}: {text}" for path in self.item_files(self.cfg.plans / "to-ask") if (text := self.item_text(path))]
 
     def is_current_page(self, page: Path) -> bool:
         """True for a page in an area or a decision in force: not an index, a plan or a replaced decision."""
         return (self.cfg.kb in page.parents and self.cfg.plans not in page.parents and page.name != "index.md"
                 and str(split_frontmatter(read(page))[0].get("status")).strip().lower() != "superseded")
+
+    @staticmethod
+    def item_files(folder: Path) -> list[Path]:
+        """The files of an item folder in plans/, one for each item."""
+        return [path for path in sorted(folder.rglob("*.md")) if path.is_file() and not path.is_symlink() and path.name not in ("README.md", "index.md")]
+
+    @staticmethod
+    def item_text(path: Path) -> str:
+        """What an item says, on one line; its heading only when there is nothing else."""
+        _, body = split_frontmatter(read(path))
+        lines = [line for line in visible_lines(body, mask_inline=False) if line.strip()]
+        plain = [ITEM_RE.sub("", line) for line in lines if not re.match(r"^#{1,6}\s", line)]
+        return norm(" ".join(plain or [line.lstrip("#") for line in lines]))
 
     @staticmethod
     def list_items(path: Path, under: str | None = None) -> list[str]:
@@ -1525,11 +1736,15 @@ class Checker:
         if not self.cfg.prefixes:
             return True  # without IDs the script cannot tell
         alt = "|".join(re.escape(p) for p in self.cfg.prefixes)
-        cite_re = re.compile(rf"(?<![\w\-])((?:{alt})-\d+)(?![\w\-])")
-        define_re = re.compile(rf"^(#{{1,6}})\s+((?:{alt})-\d+)\b")
+        cite_re = re.compile(rf"(?<![\w\-])((?:{alt})-{RULE_NAME})")
+        define_re = re.compile(rf"^(#{{1,6}})\s+((?:{alt})-{RULE_NAME})")
+        misnamed_re = re.compile(rf"^#{{1,6}}\s+((?:{alt})-[\w\-]*)")
         defined: dict[str, list[Path]] = {}
         red_lines: set[str] = set()
         statements: dict[str, str] = {}  # a rule's `Rule:` line, the owner's wording
+        sourced: set[str] = set()
+        ended: dict[str, str] = {}  # rules whose named last day is over
+        chosen: dict[Path, list[str]] = {}  # rules whose Source says that an agent chose them
         cited: dict[str, set[Path]] = {}
         cited_in_history: dict[str, set[Path]] = {}
         pages = self.kb_markdown()
@@ -1580,6 +1795,10 @@ class Checker:
                     self.rep.error(self.r(path), f"has a heading that starts with {match.group(2)}; rules are defined only on a rules page (`rules.md` or `rules-<subject>.md`) in an area whose authority is owner. Reword the heading or move the rule")
                     current = None
                     continue
+                misnamed = misnamed_re.match(line) if is_rules_page else None
+                if misnamed:
+                    self.rep.error(self.r(path), f"has a heading that starts with {misnamed.group(1)}, which is not a rule ID, so what follows counts as no rule. After the prefix comes a number, or two or more lower-case words joined by hyphens (`{self.cfg.prefixes[0]}-refund-approval`)")
+                    current = None
                 heading = re.match(r"^(#{1,6})\s", line)
                 if heading and len(heading.group(1)) <= depth:
                     current = None  # a deeper heading is still part of the rule
@@ -1588,11 +1807,27 @@ class Checker:
                 stated = re.match(r"(?i)^[\s*_]*rule[\s*_]*:[\s*_]*(.+)$", whole) if current else None
                 if stated:
                     statements.setdefault(current, stated.group(1))
+                if current and re.match(r"(?i)^[\s*_]*source[\s*_]*:[\s*_]*\S", whole):
+                    sourced.add(current)
+                    if re.match(r"(?i)^[\s*_]*source[\s*_]*:[\s*_]*(?:an? |the )?agent\b", whole):
+                        chosen.setdefault(path, []).append(current)
+                last = re.match(r"(?i)^[\s*_]*until[\s*_]*:[\s*_]*(?:until |through )?(\d{4}-\d{2}-\d{2})[\s.*_]*$", whole) if current else None
+                if last and last.group(1) < self.today.isoformat():
+                    ended[current] = last.group(1)
                 for found_id in cite_re.findall(line):
                     bucket.setdefault(found_id, set()).add(path)
         for rule, places in sorted(defined.items()):
             if len(places) > 1:
                 self.rep.error(self.r(places[0]), f"{rule} is defined {len(places)} times ({', '.join(self.r(p) for p in places)}); one home for each rule")
+        nameless: dict[Path, list[str]] = {}
+        for rule in sorted(set(statements) - sourced):
+            nameless.setdefault(defined[rule][0], []).append(rule)
+        for path, rules in sorted(nameless.items()):
+            self.rep.warn(self.r(path), f"{', '.join(rules[:8])}{f' and {len(rules) - 8} more' if len(rules) > 8 else ''}: no `Source:` line, so nobody can tell whether the owner said it. Look in git's history or ask them; never guess")
+        for path, rules in sorted(chosen.items()):
+            self.rep.warn(self.r(path), f"{', '.join(rules[:8])}{f' and {len(rules) - 8} more' if len(rules) > 8 else ''}: an agent chose this, and the rules page holds only what the owner decided. Ask the owner, or move it to the page about that subject")
+        for rule, day in sorted(ended.items()):
+            self.rep.warn(self.r(defined[rule][0]), f"{rule} held until {day}, which is over. Tell the owner in one line, then take it out with whatever cites it, or write the new day they name")
         for rule, places in sorted(cited.items()):
             if rule not in defined:
                 where = sorted(places)
@@ -1602,7 +1837,7 @@ class Checker:
             if rule not in defined:
                 self.rep.warn(self.r(sorted(places)[0]), f"cites {rule}, which is no longer defined; a decision record is history and stays as written")
         red_items: dict[str, list[str]] = {}  # what each item under `Red lines` says after its leading ID
-        lead_re = re.compile(rf"^\s*[-*+]\s+[*_]*((?:{alt})-\d+)\b[\s:*_]*(.*)$")
+        lead_re = re.compile(rf"^\s*[-*+]\s+[*_]*((?:{alt})-{RULE_NAME})[\s:*_]*(.*)$")
         in_section = 0  # the level of the `Red lines` heading we are under
         entry_text = read(self.cfg.entry) if self.cfg.entry.is_file() else ""
         seen, raw = visible_lines(entry_text), visible_lines(entry_text, mask_inline=False)
@@ -1637,8 +1872,27 @@ class Checker:
 # ---------------------------------------------------------------- commands
 
 def checker_for(args: argparse.Namespace) -> Checker:
-    return Checker(Path(args.root), worker=args.worker, ancestors=not args.skip_ancestors,
+    checker = Checker(Path(args.root), worker=args.worker, ancestors=not args.skip_ancestors,
                    run_generated=args.run_generated)
+    checker.brief = args.hook
+    return checker
+
+
+def make_page(checker: Checker, rep: Report) -> str:
+    """Make the page for people anew when the project has `kb_page.py` beside this
+    script; what to print about it, or "". A fault there never touches the check."""
+    beside = Path(__file__).resolve().parent
+    if checker.retired or not (beside / "kb_page.py").is_file() or checker.root not in beside.parents:
+        return ""  # the skill's own copy checks other projects and writes nothing in them
+    try:
+        sys.dont_write_bytecode = True
+        sys.path.insert(0, str(beside))
+        sys.modules.setdefault("kb", sys.modules[__name__])  # this script, whatever the project calls it
+        import kb_page
+        checker.rep = copy.deepcopy(rep)  # the check is over: what reading for the page meets no longer counts
+        return f"Page for people: {rel(kb_page.make(checker, rep), checker.root)} (made anew just now; it is not for agents to read or edit)"
+    except Exception as problem:
+        return f"The page for people could not be made ({type(problem).__name__}: {problem})"
 
 
 def print_for_hook(args: argparse.Namespace) -> None:
@@ -1648,7 +1902,9 @@ def print_for_hook(args: argparse.Namespace) -> None:
     except (AttributeError, ValueError, OSError):
         pass
     try:
-        rep = checker_for(args).run()
+        checker = checker_for(args)
+        rep = checker.run()
+        make_page(checker, rep)
     except Exception as problem:  # a fault in this script must not get in the way of the session
         print(f"The knowledge base check could not run ({type(problem).__name__}: {problem}). Run it by hand before you finish.")
         return
@@ -1675,7 +1931,7 @@ def cmd_check(args: argparse.Namespace) -> int:
     rep = checker.run()
     if checker.retired:
         print("This project is retired: only competing instruction files were checked.")
-    for title, items in (("ERRORS", rep.errors), ("WARNINGS (each asks for a look; none blocks)", rep.warnings),
+    for title, items in (("ERRORS", rep.errors), ("WARNINGS (each asks for a look; none blocks)", rep.warning_lines()),
                          ("TO ASK (raise one when the work reaches it)", rep.questions)):
         if items:
             print(f"{title}")
@@ -1684,6 +1940,9 @@ def cmd_check(args: argparse.Namespace) -> int:
             print()
     to_ask = f", {len(rep.questions)} to ask" if rep.questions else ""
     print(f"{len(rep.errors)} error(s), {len(rep.warnings)} warning(s){to_ask}. kb.py {__version__}")
+    page = make_page(checker, rep)
+    if page:
+        print(page)
     print(NOT_CHECKED)
     failed = bool(rep.errors) or (args.strict and bool(rep.warnings))
     return 1 if failed else 0
@@ -1699,6 +1958,17 @@ def load_config(root: Path) -> Config | None:
         print("Fix kb.json first; nothing was changed.")
         return None
     return cfg
+
+
+def title_of(page: Path) -> str:
+    """The page's own title when it has one that fits in a link, otherwise the words of its file name."""
+    for line in visible_lines(split_frontmatter(read(page))[1], mask_inline=False):
+        found = re.match(r"^#\s+(.+?)\s*#*$", line)
+        if found and len(found.group(1)) <= 80 and not re.search(r"[\[\]<>`]", found.group(1)):
+            return found.group(1)
+        if line.strip():
+            break
+    return page.stem.replace("-", " ").capitalize()
 
 
 def cmd_sync_index(args: argparse.Namespace) -> int:
@@ -1722,11 +1992,17 @@ def cmd_sync_index(args: argparse.Namespace) -> int:
         lines = text.splitlines(keepends=True)
         updated = list(lines)
         listed = set()
-        for entry in index_entries(folder, text):
+        groups: list[list[tuple[int, str]]] = [[]]  # the pages listed, by line; a heading starts a new group
+        inserts: list[tuple[int, bool, str]] = []  # the line to go before, whether that is only for want of a group, the text
+        entries, seen = index_entries(folder, text), visible_lines(text)
+        for entry in entries:
             dest = entry.dest
+            if groups[-1] and any(re.match(r"^#{1,6}\s", line) for line in seen[groups[-1][-1][0]:entry.line]):
+                groups.append([])
             if dest.parent != folder or dest.suffix != ".md" or is_index(dest) or not dest.is_file():
                 continue
             listed.add(dest)
+            groups[-1].append((entry.line, dest.stem))
             if cfg.excluded(dest):
                 continue
             description = usable_description(split_frontmatter(read(dest))[0])
@@ -1750,12 +2026,21 @@ def cmd_sync_index(args: argparse.Namespace) -> int:
                 by_hand += 1
                 print(f"{rel(page, root)}: has no one-line description, so it was not added")
                 continue
-            if updated and not updated[-1].endswith(("\n", "\r")):
-                updated[-1] += newline
-            title = page.stem.replace("-", " ").capitalize()
-            updated.append(f"- [{title}]({page.name}): {description}{newline}")
+            title = title_of(page)
+            line = f"- [{title}]({page.name}): {description}{newline}"
+            place = place_in_index(page.stem, groups, seen)
+            if place is not None:
+                tried = [text.rstrip("\r\n") for text in lines]
+                tried.insert(place, line.rstrip("\r\n"))
+                if not any(entry.dest == page for entry in index_entries(folder, "\n".join(tried))):
+                    place = None  # it would stand inside a comment or a code block
+            inserts.append((len(lines) if place is None else place, place is None, line))
             changes += 1
-            print(f"{rel(index, root)}: {page.name} added at the end; move the line to where it belongs")
+            print(f"{rel(index, root)}: {page.name} added " + ("at the end; move the line to where it belongs" if place is None else "in the order of the file names; move it if another group suits a reader better"))
+        if any(place == len(lines) for place, *_ in inserts) and updated and not updated[-1].endswith(("\n", "\r")):
+            updated[-1] += newline
+        for place, _, line in reversed(sorted(inserts, key=lambda insert: insert[:2])):  # bottom up; pages with one place keep their order
+            updated.insert(place, line)
         if args.write and updated != lines:
             with index.open("w", encoding="utf-8", newline="") as handle:
                 handle.write("".join(updated))

@@ -35,6 +35,7 @@ from pathlib import Path
 
 SKIP = {"__pycache__", ".git", ".DS_Store"}
 SCRIPT = Path("knowledge-base-builder") / "scripts" / "kb.py"
+PAGE_SCRIPT = "kb_page.py"  # beside kb.py, in the skill and in a project that has the page for people
 
 
 def digest(path: Path) -> str:
@@ -77,6 +78,18 @@ def differences(source: Path, copy: Path) -> list[str]:
 def version(path: Path) -> str:
     found = re.search(r'(?m)^__version__\s*=\s*"([^"]+)"', path.read_text(encoding="utf-8", errors="replace"))
     return found.group(1) if found else "unknown"
+
+
+def page_script(master: Path, copy: Path) -> str:
+    """How a project's page script compares with the source, or "" when it is the same or the source has none."""
+    ours, theirs = master.with_name(PAGE_SCRIPT), copy.with_name(PAGE_SCRIPT)
+    if not ours.is_file():
+        return ""
+    if not theirs.is_file():
+        return f"{PAGE_SCRIPT}: not there, so the project has no page for people"
+    if not (os.access(ours, os.R_OK) and os.access(theirs, os.R_OK)):
+        return f"{PAGE_SCRIPT}: could not be read"
+    return "" if digest(ours) == digest(theirs) else f"{PAGE_SCRIPT}: DIFFERS (version {version(theirs)}; the source is {version(ours)})"
 
 
 def state(master: Path, project: Path) -> list[str]:
@@ -177,6 +190,10 @@ def main(argv: list[str] | None = None) -> int:
             note = f"version {theirs}; the source is {ours}" if theirs != ours else f"version {ours} like the source, but edited"
             print(f"{project}: {args.script} DIFFERS ({note})")
         if master.is_file() and project.is_dir():
+            said = page_script(master, copy)
+            if said:
+                differing += "DIFFERS" in said
+                print(f"    {said}")
             for line in state(master, project):
                 print(f"    {line}")
 

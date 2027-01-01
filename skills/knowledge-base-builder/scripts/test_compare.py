@@ -67,6 +67,21 @@ class Compare(unittest.TestCase):
         write(self.project / "tools" / "kb.py", '__version__ = "1.3.0"\n# local edit\n')
         self.assertIn("but edited", self.run_it("--projects", str(self.project))[1])
 
+    def test_a_projects_page_script_is_compared_when_it_has_one(self):
+        master = self.source / "knowledge-base-builder" / "scripts" / "kb_page.py"
+        self.assertNotIn("kb_page.py", self.run_it("--projects", str(self.project))[1])  # a source from before the page
+        write(master, '__version__ = "1.1.0"\n')
+        code, out = self.run_it("--projects", str(self.project))
+        self.assertEqual(code, 0)
+        self.assertIn("kb_page.py: not there", out)
+        copy = write(self.project / "tools" / "kb_page.py", '__version__ = "1.0.0"\n')
+        code, out = self.run_it("--projects", str(self.project))
+        self.assertEqual(code, 1)
+        self.assertIn("kb_page.py: DIFFERS (version 1.0.0; the source is 1.1.0)", out)
+        write(copy, '__version__ = "1.1.0"\n')
+        code, out = self.run_it("--projects", str(self.project))
+        self.assertEqual((code, "kb_page.py" in out), (0, False))
+
     def test_folders_can_be_listed_in_a_file_and_nothing_is_written(self):
         write(self.source / "copies.json", json.dumps({"copies": [str(self.tool)], "projects": [str(self.project)]}))
         shutil.copy(self.source / "copies.json", self.tool / "copies.json")

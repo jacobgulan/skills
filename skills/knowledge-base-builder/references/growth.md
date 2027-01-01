@@ -11,7 +11,7 @@ In bytes, because the tools cut off by bytes. Defaults, set in `kb.json`:
 | `AGENTS.md` | 8,000 | Error. Move detail into a page and leave a pointer. |
 | An `index.md` | 4,000, or 12 entries | Warning: look at splitting (below). |
 | A page | 12,000 | Warning: split by subject, or move tables to `references/`. |
-| `plans/backlog.md` | 8,000 | Warning. |
+| `plans/backlog/`, `plans/to-ask/` and `plans/friction/`, all files of each together | 8,000 | Warning. |
 
 ## When the shape changes
 
@@ -24,9 +24,9 @@ The script counts; you decide. A split is its own task and its own commit.
 | A sub-area's index | Over the same limits | It cannot nest. Split it into two sub-areas of the same parent. |
 | A top-level area with many sub-areas | The area's own index is over its limits | Split the area in two at the top level; both keep its authority. |
 | One part of the knowledge base | Its keepers need to run it apart from the rest, or different people may read it | It becomes a knowledge base of its own, with its own `AGENTS.md`, and the old one keeps a pointer ([operations.md](operations.md), "Another project or knowledge base"). For size alone, use the rows above. |
-| The whole knowledge base | An acceptance case or a line in `plans/friction.md` shows an agent missed a page that exists | Fix that page's description, or its index line, first. If misses continue, tell the owner ([upkeep.md](upkeep.md)). |
+| The whole knowledge base | An acceptance case or a note in `plans/friction/` shows an agent missed a page that exists | Fix that page's description, or its index line, first. If misses continue, tell the owner ([upkeep.md](upkeep.md)). |
 
-An index over its limits with no group of four is left alone. Trust these signals in this order:
+An index over its limits with no group of four, and with few sub-areas, is left alone. Trust these signals in this order:
 
 1. **Agents go to the wrong page or miss the right one.** Restructure even if nothing is over a limit.
 2. **A group of pages needs a different rule** (another authority, another writer). It gets its own folder at any size.
@@ -37,6 +37,8 @@ An index over its limits with no group of four is left alone. Trust these signal
 1. Move the pages into the new folder and drop the shared prefix from their names.
 2. Write its `index.md`: in an owner's area, the parent's `Authority:` line; what belongs here; then the pages.
 3. Replace their lines in the parent index with one for the folder, and fix every link the check reports.
+
+A later page on that subject goes into the folder. The check names a page left beside it, by its file name.
 
 **Folding one back.** A sub-area below three pages is folded into its parent, unless its index has a line `Keep: <the rule that sets it apart>`.
 

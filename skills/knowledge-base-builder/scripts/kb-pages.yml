@@ -1,0 +1,42 @@
+# Puts the page for people on this repository's website (GitHub Pages).
+# Copy to .github/workflows/kb-pages.yml. First set Settings > Pages > Source to "GitHub Actions".
+name: Knowledge base page
+
+on:
+  push:
+    branches: [main]  # the branch everyone works from
+    paths: ["AGENTS.md", "docs/**", "plans/**", "tools/kb*.py", "kb.json"]
+  workflow_dispatch:
+
+permissions:
+  contents: read  # the build only reads; what may publish stands at the job that does
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # the whole history: the page tells when each part last changed
+      - run: python3 tools/kb_page.py --site site  # stops here when a file holds a key or an unfinished merge
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v6
+      - id: deployment
+        uses: actions/deploy-pages@v5
