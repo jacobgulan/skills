@@ -72,7 +72,7 @@ tracks: [src/ledger/, docs/sources/fee-schedule.pdf]
 - `also` is optional, and worth its line on any page people look for: three to eight words or short phrases that someone would type who does not know the title, and that the page itself does not use (the everyday name, what goes wrong, what they want to get done). The search on the page for people finds words, not meaning, and so does an agent's; this is what lets "got married" find the page on account names.
 - `tracks` is optional: the files and folders the page depends on, written from the project root (a link, by contrast, is written relative to the page it is on). A folder takes in everything beneath it except links and build or dependency folders (`node_modules`, `dist`, `.venv` and the like); name one of those in the path to track it. When a tracked path changes after the page did, the check asks for a review. One that no longer exists is an error.
 - `reviewed:` is written only by `python3 tools/kb.py reviewed <page>`. Run it when the check asks for a review and the page needs no change; the warning returns when a tracked path changes again. Never type the value.
-- `stale_after: YYYY-MM-DD` is only for a temporary fact (a price valid this quarter, a workaround until a release). The check warns once the date passes.
+- `stale_after: YYYY-MM-DD` is only for a temporary fact (a price valid this quarter, a workaround until a release, a program that another replaces on a day). The check warns once the date passes.
 - Frontmatter is single-line `key: value` pairs and simple lists.
 - File names are lowercase words joined by hyphens. Links and tracked paths match the name on disk exactly, letter case included. **The second page on a subject shares a prefix with the first** (`payments-ledger.md`, `payments-webhooks.md`), which is what lets the script name a folder when one is needed.
 
@@ -89,7 +89,7 @@ These hold for every page and every line added to one.
 
 ## `references/`
 
-A folder under an area for the project's own detail: long tables, full schemas, worked examples.
+A folder under an area for the project's own detail: long tables, worked examples, a format that is described nowhere else.
 
 It has no index, does not nest, and never sits at the top level. Every file in it is linked from at least one page. Outside material goes in `sources/` instead.
 

@@ -15,6 +15,8 @@ Every operation ends with the check reporting no errors. On deleting, see [layou
 
 Edit the one page that owns it, in the same commit as the change that made it untrue. If other pages repeat the fact, replace the repeats with links. What an agent may change: [layout.md](layout.md), "Areas and their authority".
 
+Something that gets a new name or is replaced by something else stands on many pages: [systems-and-data.md](systems-and-data.md), "When something is renamed or replaced".
+
 ## A fact that changes outside the project
 
 A price, a deadline, an outside rule or a hosted setting can become untrue with no commit here.
@@ -22,7 +24,7 @@ A price, a deadline, an outside rule or a hosted setting can become untrue with 
 - State on the page where the fact comes from, when it was last checked, and how to check it now. Check it before acting on it.
 - If it is known to be temporary, set `stale_after`.
 - If it comes from a document, pin that in `sources/` and list it under `tracks`. One that may not be copied is cited, and looked at again at each review.
-- When a pinned document changes, save the new version **under the same file name**, run `kb.py pin` on it again, and review every page the check then lists. Where a rule or a contract names the edition, a newer one replaces the pin only when the owner adopts it; until then report it and keep the pinned one.
+- When a pinned document changes, save the new version **under the same file name**, run `kb.py pin` on it again, and review every page the check then lists. Where a rule or a contract names the edition, a newer one replaces the pin only when the owner adopts it; until then report it and keep the pinned one. Where two editions hold at once (one customer on the old terms, another on the new), keep a file for each, with the edition in its name, and say on the page which holds for whom, and since when.
 
 ## Move, split, merge, fold back
 
@@ -69,7 +71,7 @@ The brief is the plan file, and its path is all the receiving agent gets. Its fi
 
 ## Another project or knowledge base
 
-Never keep two editable copies of a fact. Where a page here rests on the other's exact text and copying is allowed, pin a copy in `sources/`. Otherwise point to it: every other knowledge base has an entry on one page, `other-knowledge-bases.md` in an owner's area, and whatever needs it links there:
+Never keep two editable copies of a fact. Where a page here rests on the other's exact text and copying is allowed, pin a copy in `sources/`. Otherwise point to it: every other knowledge base, and every catalogue or configuration database an agent should ask, has an entry on one page, `other-knowledge-bases.md` in an owner's area, and whatever needs it links there:
 
 ```markdown
 ## Engineering wiki

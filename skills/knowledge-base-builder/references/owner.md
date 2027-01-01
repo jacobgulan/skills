@@ -44,6 +44,10 @@ Raise the top three in the talk, each in a message of its own. Up to five more g
 
 **One question per message, about one thing,** in under 80 words; only the list you close with may be longer. React to what they said in a few words, as a person would; do not repeat it back or announce that you noted it. If they pass over part of what you asked, come back to it later in other words.
 
+**When a word could mean two things and the work depends on which,** theirs or one in the folder, ask with a case: "Someone signed up in March and never borrowed anything. Is that an active member?" Record the answer as a term ([rules-decisions-acceptance.md](rules-decisions-acceptance.md)).
+
+**When several systems hold or hand on the same things,** ask about a day they disagreed or one stopped: "The customer list says Harbour Road, the invoice says Mill Lane. Which do you believe?" "The order program is down. Who notices first, and what do they see?" Where the answers go: [systems-and-data.md](systems-and-data.md).
+
 **Early on, ask what made them want this and how it goes today.** Anyone can answer that, and it tells you what everything else is for.
 
 **Then choose the road** from their first answers. Someone who already runs this, or who tells you what was decided or what happened, knows it well. Someone who tells you what they hope for is starting out. A person can know one subject and be new to the next, so change roads when the subject does.

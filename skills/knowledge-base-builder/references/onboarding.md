@@ -21,7 +21,7 @@ What the files do not show, only the owner knows: [owner.md](owner.md). Read tha
    - A website: one command to preview it, and a way to compare a rendered page with what was intended.
    - Research or writing: every page that draws on outside material tracks its pinned source, or cites it. Whether the source supports the claim is asked of a second agent or the owner.
 2. **Write `AGENTS.md`** from [entry-file.md](entry-file.md), with the session-start hook. `plans/` and the folders in it appear with their first file.
-3. **Create each area with its first real page,** and write `index.md` for the area and for the knowledge base folder, whose line `Start here:` names what a newcomer reads first. Read [layout.md](layout.md) before writing the first one. Pin any outside material the rules rest on into `sources/`, or cite it where it may not be copied.
+3. **Create each area with its first real page,** and write `index.md` for the area and for the knowledge base folder, whose line `Start here:` names what a newcomer reads first. Read [layout.md](layout.md) before writing the first one, and [systems-and-data.md](systems-and-data.md) where the project runs or joins several systems. Pin any outside material the rules rest on into `sources/`, or cite it where it may not be copied.
 4. **Write the acceptance cases** from the situations the owner has talked through, and run them ([rules-decisions-acceptance.md](rules-decisions-acceptance.md)). With no costly rule yet, leave this until there is one.
 5. **Run the check;** it is always the last step.
 
@@ -51,6 +51,7 @@ Do not write, on day one: an architecture overview, coding conventions, a style 
 
    - **Where instruction files disagree,** carry over the stricter line, or, where neither is stricter (npm or pnpm), what the project does now. Move each file except `AGENTS.md` to `legacy/` as `old-<name>` so that no tool loads the looser one, and write the disagreement as a question in `plans/to-ask/`, unless the owner has settled it.
    - **A page that code or a test names stays where it is,** and so do the code and the test. Check it against the code, move it to its area, and update every path that names it in the same change. Until then the check reports it as outside any area.
+   - **A word that the code and the people use differently,** or that stands for two things: ask the owner what it means here, and write that under Terms on the rules page. From a glossary that exists already, only such words move over, once the owner confirms them.
    - Move everything else into `legacy/` as it is.
    - Rename the old tree's own top `index.md` to `old-index.md`. Run the check and rename every instruction file it reports in `legacy/` to `old-<name>`; a tool loads such a file as soon as it reads anything in that folder. A rename never overwrites: if the name is taken, choose another.
    - Write a new `legacy/index.md` that says "Unverified; not current." and lists, one line each, the subjects the old folders cover, so a later session can find them.

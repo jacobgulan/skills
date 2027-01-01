@@ -1099,7 +1099,7 @@ SUBJECT_ICONS = {
     "paper": "suppliers contracts legal vendors finance", "data": "data database analytics reporting"}
 ICONS = {
     "home": "M4 11.5 12 4.5l8 7M6.5 9.8V19.5h11V9.8", "find": "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.2 15.2 20 20", "fold": "M9 6l6 6-6 6",
-    "menu": "M4 7h16M4 12h16M4 17h16", "copy": "M8.5 8.5h11v11h-11zM15.5 8.5v-4h-11v11h4", "warn": "M12 4.5 20.5 19h-17zM12 10v4.2M12 16.6v.2",
+    "menu": "M4 7h16M4 12h16M4 17h16", "close": "M6 6l12 12M18 6 6 18", "copy": "M8.5 8.5h11v11h-11zM15.5 8.5v-4h-11v11h4", "warn": "M12 4.5 20.5 19h-17zM12 10v4.2M12 16.6v.2",
     "next": "M5 12h14M13 6l6 6-6 6", "prev": "M19 12H5M11 6l-6 6 6 6", "check": "M5 12.5l4.5 4.5L19 7.5",
     "shield": "M12 3.5l7 2.5v5.5c0 4.3-2.9 7.4-7 9-4.1-1.6-7-4.7-7-9V6z", "flag": "M6 21V4.5M6 5h12l-2.5 4 2.5 4H6", "code": "M8.5 7l-5 5 5 5M15.5 7l5 5-5 5M13.5 5l-3 14",
     "pulse": "M3 12h4l2.5-6 4.5 12 2.5-6H21",
@@ -1323,7 +1323,7 @@ class Writer:
                 pages = "".join(f"<li>{self.link(page)}</li>" for page in area.pages)
                 inside += f'<li><a href="#s/{esc(subject["id"])}/{esc(folder)}">{esc(area.title)}</a><ul>{pages}</ul></li>' if folder else pages
             items.append(f'<li><a href="#s/{esc(subject["id"])}">{esc(subject["t"])}</a><ul>{inside}</ul></li>')
-        items.append('<li><a href="#now">The project</a></li>')
+        items.append('<li><a href="#now">Where things stand</a></li>')
         return f'<nav aria-label="Contents"><h2>Contents</h2><ul>{"".join(items)}</ul></nav>'
 
     # -- the project
@@ -1429,7 +1429,7 @@ class Writer:
         return f'<section{self.once("now/health")}><h3>State of these notes</h3>{"".join(parts)}</section>'
 
     def project(self) -> str:
-        return (f'<section{self.once("now")}><h2>The project</h2><p class="what">What needs an answer, what is being worked on, and what was decided.</p>'
+        return (f'<section{self.once("now")}><h2>Where things stand</h2><p class="what">What needs an answer, what is being worked on, and what was decided.</p>'
                 f'<div class="inside">{self.board()}{self.lately()}<div class="notes">{self.limits()}{self.mistakes()}{self.health()}</div></div></section>')
 
     # -- what is neither a subject nor the project
@@ -1517,7 +1517,7 @@ class Writer:
         intro = self.md.blocks(view.intro, view.root) if view.intro else ""
         made = f"{spoken_date(view.made.date().isoformat())}, {view.made:%H:%M}"
         body = (f'<header id="home"><h1>{esc(view.title)}</h1><div class="intro">{intro}</div></header>{self.contents()}{knowledge}{project}{more}{rest}'
-                f'<footer><p>Made on <time datetime="{view.made.isoformat(timespec="minutes")}">{made}</time><span id="age"></span> from the files of this project. A change belongs in the files, not here.</p>{self.repository()}</footer>')
+                f'<footer><p>Made on <time datetime="{view.made.isoformat(timespec="minutes")}">{made}</time><span id="age"></span> from the files of this knowledge base. A change belongs in the files, not here.</p>{self.repository()}</footer>')
         body = self.without_dead_links(body)
         articles = {key: text for key, text in re.findall(r'<article id="p/([^"]+)">(.*?)</article>', body, re.S)}
         articles = {html.unescape(key): text for key, text in articles.items()}
@@ -1553,7 +1553,7 @@ class Writer:
     def repository(self) -> str:
         """On a website: the way to the project itself, for someone who came to the page first."""
         found = re.match(r"(https?://.+?)/blob/", self.files_at or "")
-        return f'<p><a href="{esc(found.group(1))}" rel="noopener">The repository of this project</a></p>' if found else ""
+        return f'<p><a href="{esc(found.group(1))}" rel="noopener">The repository of this knowledge base</a></p>' if found else ""
 
     @staticmethod
     def without_dead_links(body: str) -> str:
@@ -1616,7 +1616,7 @@ summary{display:flex;align-items:center;gap:.4rem;cursor:pointer;list-style:none
 /* the menu: coloured blocks that open and close */
 .top{display:none}.brand{font:600 1.375rem/1.2 var(--sign);text-decoration:none}
 .side{position:sticky;top:0;height:100dvh;background:var(--s);display:flex;flex-direction:column;padding:1.15rem .75rem .75rem}
-.head{padding:0 .35rem}.title{display:flex;align-items:start;justify-content:space-between;gap:.75rem}.shade{flex:none;display:grid;place-items:center;width:2rem;height:2rem;margin:-.2rem -.2rem 0 0;border-radius:7px;color:var(--m)}.shade:hover{color:var(--i);background:var(--p)}
+.head{padding:0 .35rem}.title{display:flex;align-items:start;justify-content:space-between;gap:.75rem}.shade{flex:none;display:grid;place-items:center;width:2rem;height:2rem;margin:-.2rem -.2rem 0 0;border-radius:7px;color:var(--m)}.shade:hover,.shut:hover{color:var(--i);background:var(--p)}.shut{display:none}
 .find{position:relative;margin-top:.8rem}.find label,.count{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.find>div{display:flex;align-items:center;gap:.5rem;border:1px solid var(--f);border-radius:7px;padding:0 .65rem;color:var(--m);background:var(--g)}.find>div:focus-within{outline:3px solid var(--a);outline-offset:1px}.find input::placeholder{color:var(--m);opacity:1}.find input{flex:1;min-width:0;height:2.3rem;font:inherit;color:var(--i);background:none;border:0;outline:0}
 .found q{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;quotes:none;margin-top:.15rem;font-size:.875rem;color:var(--m)}.found mark{background:none;color:var(--i);font-weight:600}.hit{background:var(--wait-b);color:var(--wait-t);border-radius:4px;box-shadow:0 0 0 .3rem var(--wait-b)}.hit a{color:inherit!important}.found{position:absolute;z-index:8;top:100%;left:0;width:26rem;max-width:calc(100vw - 2.5rem);margin-top:.4rem;background:var(--p);border:1px solid var(--f);border-radius:8px;padding:.35rem}.found a{display:block;padding:.45rem .65rem;border-radius:5px;text-decoration:none;line-height:1.35}.found a:hover{background:var(--l)}.found b{display:block;font-weight:600}.found span{font-size:.875rem;color:var(--x,var(--m))}.found .none{padding:.5rem .65rem;color:var(--m)}
 .home{display:flex;align-items:center;gap:.6rem;margin:.7rem -.1rem 0;padding:.45rem .6rem;border-radius:7px;text-decoration:none;font-weight:600}.home:hover{background:var(--p)}.home[aria-current]{background:var(--i);color:var(--ink)}
@@ -1678,14 +1678,14 @@ pre{margin:0;padding:1rem 1.2rem 1.15rem;overflow-x:auto;background:var(--dark);
 /* the project */
 .ask{--k:var(--wait)}.work{--k:var(--go)}.later{--k:var(--m)}.decided{--k:var(--ok)}
 .below-ring{margin-top:2.75rem;padding-top:1.75rem;border-top:1px solid var(--l)}.below-ring>h2{font:600 1.5rem/1.2 var(--sign);margin-bottom:1.1rem}h2 a{text-decoration:none}h2 a:hover{text-decoration:underline}
-.d .kan{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem;align-items:start}.col{--b:var(--p)}.col.ask{--b:var(--wait-b)}.d .col>h2,.d .col>h3{display:flex;align-items:center;gap:.55rem;font:600 1.25rem/1.2 var(--sign);padding:0 .2rem .8rem}.col>h2>b,.col>h3>b{color:var(--m);font-weight:400}.col>h2 .ic,.col>h3 .ic{color:var(--k)}.col li{background:var(--b);border-radius:9px;padding:.85rem 1rem;line-height:1.42;min-width:0}.col li+li,.col .rest li{margin-top:.55rem}.col li b{font-weight:600}.col li p,.col li .all{margin-top:.3rem;font-size:.9688rem;color:var(--t)}.col li>span{display:block;margin-top:.35rem;font-size:.9063rem;color:var(--m)}.col.ask li>span{color:var(--wait-t)}.col li .copy{border:0;padding:.1rem 0 0;color:var(--wait-t);text-decoration:underline;text-underline-offset:3px}.col li .copy:hover{background:none;color:var(--i)}.col .copy .ic{width:1rem;height:1rem}.col>p{color:var(--m);padding:0 .2rem}.col li li{background:none;padding:0;margin:.2rem 0 0;list-style:disc}.col li ul{padding-left:1.2rem}
+.d .kan{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2.25rem 1rem;align-items:start}.col{--b:var(--p)}.col.ask{--b:var(--wait-b)}.d .col>h2,.d .col>h3{display:flex;align-items:center;gap:.55rem;font:600 1.25rem/1.2 var(--sign);padding:0 .2rem .8rem}.col>h2>b,.col>h3>b{color:var(--m);font-weight:400}.col>h2 .ic,.col>h3 .ic{color:var(--k)}.col li{background:var(--b);border-radius:9px;padding:.85rem 1rem;line-height:1.42;min-width:0}.col li+li,.col .rest li{margin-top:.55rem}.col li b{font-weight:600}.col li p,.col li .all{margin-top:.3rem;font-size:.9688rem;color:var(--t)}.col li>span{display:block;margin-top:.35rem;font-size:.9063rem;color:var(--m)}.col.ask li>span{color:var(--wait-t)}.col li .copy{border:0;padding:.1rem 0 0;color:var(--wait-t);text-decoration:underline;text-underline-offset:3px}.col li .copy:hover{background:none;color:var(--i)}.col .copy .ic{width:1rem;height:1rem}.col>p{color:var(--m);padding:0 .2rem}.col li li{background:none;padding:0;margin:.2rem 0 0;list-style:disc}.col li ul{padding-left:1.2rem}
 .few{display:none!important}.brief .few{display:block!important}.brief .all{display:none!important}
 .brief h3 a{display:flex;flex:1;align-items:center;gap:.55rem;text-decoration:none}.brief h3 a:hover span{text-decoration:underline}.brief h3 b{color:var(--m);font-weight:400}.brief li b a{text-decoration-color:var(--f)}
 .tabs{display:flex;flex-wrap:wrap;gap:.3rem;margin:1.25rem 0 -.5rem -.7rem}.tabs a{padding:.34rem .62rem;font-size:.9688rem;border-radius:7px;text-decoration:none;color:var(--i)}.tabs a:hover{background:var(--l)}.tabs b{font-weight:400;margin-left:.45rem;color:var(--t)}.tabs [aria-current]{background:var(--i)!important;color:var(--ink);font-weight:640}.tabs [aria-current] b{color:inherit}
 .d .cards>h2{margin-top:2.25rem}.d .cards>h2:first-child{margin-top:0}.cards ul:not(li ul){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(23rem,100%),1fr));gap:.75rem}.cards li:not(li li){margin:0;padding:1rem 1.2rem}.cards li b{font-size:1.0625rem}.cards .who{display:none}.cards .here{outline:3px solid var(--k)}.d .one{grid-template-columns:minmax(0,60rem)}.d .inner>.then{margin-top:0;padding-top:0;border-top:0}.d .kan+.then{margin-top:3rem;padding-top:2.25rem;border-top:1px solid var(--l)}
 .d .then{display:grid;grid-template-columns:minmax(0,1fr) 22rem;gap:4rem;margin-top:3rem;padding-top:2.25rem;border-top:1px solid var(--l)}.d .then h2,.d .notes h2{font:600 1.25rem/1.2 var(--sign);margin-bottom:1rem}.past li{display:grid;grid-template-columns:7.5rem 8.5rem minmax(0,1fr);gap:1rem;padding:.42rem 0;line-height:1.45}.past time,.past span,.past div{color:var(--m)}.past a{color:var(--i)}.past .done span{color:var(--ok)}.past .done a{font-weight:600}
 .bars{display:flex;align-items:flex-end;gap:2px;height:6rem;border-bottom:1px solid var(--f)}.bars i{flex:1;height:100%;display:flex;align-items:flex-end}.bars u{display:block;width:100%;min-height:2px;background:var(--bar);border-radius:3px 3px 0 0}.bars i:hover u{background:var(--i)}.act p{display:flex;justify-content:space-between;color:var(--m);font-size:.9063rem;margin-top:.35rem}
-.d .notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(20rem,100%),1fr));gap:2.5rem 4rem}.d .then+.notes,.d .kan+.notes{margin-top:3rem;padding-top:2.25rem;border-top:1px solid var(--l)}.notes h3,.notes h4{font-weight:640;margin:1.2rem 0 .4rem}.notes p{color:var(--t)}.notes h2+p,.notes p+ul{margin-bottom:.6rem}.notes li{padding:.3rem 0}.notes ul.never li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.6rem}.notes .never .ic{color:var(--red);margin-top:.18rem}.told li,.notes li{overflow-wrap:anywhere}.notes li>span{color:var(--m);font-size:.9375rem}.notes li>a+span{margin-left:.75rem}.told li>span{display:block}.told li li{padding:0}
+.d .notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(20rem,100%),1fr));gap:2.5rem 4rem}.d .then+.notes,.d .kan+.notes{margin-top:3rem;padding-top:2.25rem;border-top:1px solid var(--l)}.notes h3,.notes h4{font-weight:640;margin:1.2rem 0 .4rem}.d .notes h3{margin-top:1.75rem}.d .notes h2+h3,.d .notes section>:first-child{margin-top:0}.notes p{color:var(--t)}.notes h2+p,.notes p+ul{margin-bottom:.6rem}.notes li{padding:.3rem 0}.notes ul.never li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.6rem}.notes .never .ic{color:var(--red);margin-top:.18rem}.told li,.notes li{overflow-wrap:anywhere}.notes li>span{color:var(--m);font-size:.9375rem}.notes li>a+span{margin-left:.75rem}.told li>span{display:block}.told li li{padding:0}
 
 /* a subject: its pages in groups, and a look at the one that was chosen */
 .look{display:grid;grid-template-columns:19rem minmax(0,1fr);gap:2.5rem;align-items:start}
@@ -1700,11 +1700,15 @@ pre{margin:0;padding:1rem 1.2rem 1.15rem;overflow-x:auto;background:var(--dark);
 @media(min-width:56.01rem){.band:has(.mini) .facts,.band:has(.mini) .what{max-width:calc(100% - 12rem)}}
 @media(max-width:84rem){.toc-top{display:block;margin-bottom:-1.1rem}.info .toc{display:none}.sheet{grid-template-columns:minmax(0,47rem);grid-template-rows:none;gap:2.5rem}.info{grid-row:auto;grid-column:1;position:static;display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:1.75rem 2.5rem}.info section+section{margin-top:0}}
 @media(max-width:73.99rem){.d .kan{grid-template-columns:repeat(2,minmax(0,1fr))}.d .then{grid-template-columns:minmax(0,1fr);gap:2.5rem}.act{max-width:24rem}.look{grid-template-columns:16rem minmax(0,1fr);gap:1.75rem}.mini{width:8.5rem;height:8.5rem}.lines li{grid-template-columns:minmax(0,1fr);gap:.1rem}}
-@media(max-width:56rem){.d{display:block}.top{display:flex;justify-content:space-between;align-items:center;gap:1rem;position:sticky;top:0;z-index:6;background:var(--s);padding:.3rem 1.25rem}.top .brand{font-size:1.125rem}.menu{display:flex;align-items:center;gap:.5rem;min-height:2.75rem}.side{display:none;position:static;height:auto}.side .brand{visibility:hidden}.title{margin-bottom:-1.9rem}.find{margin-right:2.75rem;margin-top:-.4rem}.d.open .side{display:flex}.d.open>main{display:none}.know{overflow:visible}.block li>a,.home{padding-block:.55rem}.fold{height:2.6rem}.found{width:100%}
-.d>main{--px:1.25}.inner{padding-top:1.25rem}h1,.hello h1{font-size:2.125rem}.hello .intro,.what{font-size:1.0625rem}.hello ol{display:grid}.band .mark,.band .mark:has(.mini){display:none}.d .kan{grid-template-columns:minmax(0,1fr)}.kept dl div,.rules dl{grid-template-columns:minmax(0,1fr);gap:.1rem}.wide-table{padding-inline:1rem}td,th{padding-right:1rem}.val{grid-template-columns:2.8rem minmax(3rem,6rem)}.ride li{flex:0 1 2.4rem}.past li{grid-template-columns:6.5rem minmax(0,1fr);gap:0 1rem}.past li>:last-child{grid-column:2}
+@media(max-width:56rem){.d{display:block}.top{display:flex;justify-content:space-between;align-items:center;gap:1rem;position:sticky;top:0;z-index:6;background:var(--s);padding:.3rem 1.25rem}.top .brand{font-size:1.125rem}.menu{display:flex;align-items:center;gap:.5rem;min-height:2.75rem}.side{display:none;position:fixed;top:0;right:0;z-index:12;width:min(20rem,86vw);border-left:1px solid var(--l);overflow-y:auto;overscroll-behavior:contain}.d.open .side{display:flex}.d.open::before{content:"";position:fixed;inset:0;z-index:11;background:rgb(0 0 0/.55)}.title{align-items:center}.title .brand{flex:1;min-width:0}.shade,.shut{display:grid;place-items:center;flex:none;width:2.5rem;height:2.5rem;margin:0;border-radius:7px;color:var(--m)}.shade+.shut{margin:0 -.5rem 0 -.5rem}.find{margin-top:.5rem}.block li>a,.home{padding-block:.55rem}.fold{height:2.6rem}.found{width:100%}
+.d>main{--px:1.25}.inner{padding-top:1.25rem}h1,.hello h1{font-size:2.125rem}.hello .intro,.what{font-size:1.0625rem}.hello ol{display:grid}.band .mark,.band .mark:has(.mini){display:none}.kept dl div,.rules dl{grid-template-columns:minmax(0,1fr);gap:.1rem}.wide-table{padding-inline:1rem}td,th{padding-right:1rem}.val{grid-template-columns:2.8rem minmax(3rem,6rem)}.ride li{flex:0 1 2.4rem;min-width:0}
 .look{grid-template-columns:minmax(0,1fr)}.peek{display:none}.look .rows li a span{display:block;font-weight:400;color:var(--m);font-size:.9688rem}.look .rows li a{padding:.5rem .75rem;font-weight:600}.rows .on{background:none!important}}
-@media(prefers-reduced-motion:no-preference){a,button{transition:background-color .12s,opacity .15s}.links,.marks{transition:opacity .1s}.fold .ic,summary .ic,.folds h2 .ic{transition:transform .15s}}
-@media print{.toc-top,.skip{display:none!important}pre{white-space:pre-wrap!important;overflow:visible!important}:root{@LIGHT@}[style*="--h:"]{--h:var(--j)!important;--c:oklch(var(--w) var(--h))!important;--x:oklch(var(--v) var(--h))!important}.side,.top,.way,.copy,.term button,.info,#tip,.ride,.every{display:none!important}.d{display:block}.sheet{display:block}.block,.rules section,.tiles li,.fig,.wide-table{border:1px solid var(--l);break-inside:avoid}body{font-size:11pt}}
+@media(max-width:40rem){.d .kan{grid-template-columns:minmax(0,1fr)}.past li{grid-template-columns:6.5rem minmax(0,1fr);gap:0 1rem}.past li>:last-child{grid-column:2}}
+/* too low for a list that scrolls inside the menu: the whole menu scrolls */
+@media(max-width:56rem) and (max-height:40rem){.know{flex:none;overflow:visible}}
+@keyframes in{from{transform:translateX(100%)}}@keyframes dim{from{opacity:0}}
+@media(prefers-reduced-motion:no-preference){@media(max-width:56rem){.d.open .side{animation:in .22s cubic-bezier(.2,.8,.2,1)}.d.open::before{animation:dim .2s}}a,button{transition:background-color .12s,opacity .15s}.links,.marks{transition:opacity .1s}.fold .ic,summary .ic,.folds h2 .ic{transition:transform .15s}}
+@media print{.toc-top,.skip,.d.open::before{display:none!important}:root{overflow:visible!important}pre{white-space:pre-wrap!important;overflow:visible!important}:root{@LIGHT@}[style*="--h:"]{--h:var(--j)!important;--c:oklch(var(--w) var(--h))!important;--x:oklch(var(--v) var(--h))!important}.side,.top,.way,.copy,.term button,.info,#tip,.ride,.every{display:none!important}.d{display:block}.sheet{display:block}.block,.rules section,.tiles li,.fig,.wide-table{border:1px solid var(--l);break-inside:avoid}body{font-size:11pt}}
 """.replace("@LIGHT@", LIGHT)
 
 FIRST_SCRIPT = r"""
@@ -1790,12 +1794,12 @@ SCRIPT = r"""
     var week = KNOWN.filter(function (k) { return D.pages[k].c && age(D.pages[k].c) < 7; }).length;
     var acts = [['ask', 'Needs an answer', D.questions], ['work', 'Under way', D.work], ['later', 'Not started', D.later], ['decided', 'Decided', D.decided], ['changed', 'What changed', week ? week + ' this week' : '']].filter(function (a) { return PARTS.some(function (g) { return g.k === a[0]; }); });
     var name = '<a class="brand"' + to('home') + '>' + esc(D.name) + '</a>', light = root.classList.contains('light');
-    return '<div class="top">' + name + '<button type="button" class="menu" aria-expanded="false">' + I.menu + 'Menu</button></div>' +
-      '<nav class="side" aria-label="Contents"><div class="head"><div class="title">' + name + '<button type="button" class="shade" aria-label="' + (light ? 'Dark' : 'Light') + ' colours" title="' + (light ? 'Dark' : 'Light') + ' colours">' + (light ? I.moon : I.sun) + '</button></div>' +
+    return '<div class="top">' + name + '<button type="button" class="menu" aria-expanded="false" aria-controls="contents">' + I.menu + 'Menu</button></div>' +
+      '<nav class="side" id="contents" aria-label="Contents"><div class="head"><div class="title">' + name + '<button type="button" class="shade" aria-label="' + (light ? 'Dark' : 'Light') + ' colours" title="' + (light ? 'Dark' : 'Light') + ' colours">' + (light ? I.moon : I.sun) + '</button><button type="button" class="shut" aria-label="Close the menu" title="Close the menu">' + I.close + '</button></div>' +
       '<div class="find"><label for="q">Search all pages</label><div>' + I.find + '<input id="q" type="search" autocomplete="off" placeholder="Search all pages"></div><ol class="found" hidden></ol><p class="count" role="status"></p></div>' +
       '<a class="home"' + to('home') + now(home) + '>' + I.home + 'Home</a></div>' +
       '<div class="know"><div class="label"' + (D.subjects.length ? '' : ' hidden') + '><h2>Knowledge</h2>' + (D.subjects.length ? '<button type="button" data-every="' + (open.size ? 'close' : 'open') + '">' + (open.size ? 'Close all' : 'Open all') + '</button>' : '') + '</div>' + blocks + '</div>' +
-      '<section class="block project"><div class="bar"><a' + to('now') + now(at.v === 'now' && !at.g) + '>The project</a>' + (home && D.questions ? '<span>' + many(D.questions, 'question') + '</span>' : '') + '</div><ul' + (home ? ' hidden' : '') + '>' +
+      '<section class="block project"><div class="bar"><a' + to('now') + now(at.v === 'now' && !at.g) + '>Where things stand</a>' + (home && D.questions ? '<span>' + many(D.questions, 'question') + '</span>' : '') + '</div><ul' + (home ? ' hidden' : '') + '>' +
       acts.map(function (a) { return '<li><a' + to('now/' + a[0]) + now(at.g === 'now/' + a[0]) + '>' + a[1] + '<b>' + a[2] + '</b></a></li>'; }).join('') + '</ul></section></nav>';
   }
   // the menu opens where the reader is, and closes what it had opened itself; what the reader opened stays
@@ -1819,7 +1823,7 @@ SCRIPT = r"""
   // where the project stands, under the ring: the first few of each group
   function below() {
     var cols = columns(3);
-    return cols ? '<section class="below-ring"><h2><a' + to('now') + '>The project</a></h2>' + cols + '</section>' : '';
+    return cols ? '<section class="below-ring"><h2><a' + to('now') + '>Where things stand</a></h2>' + cols + '</section>' : '';
   }
   // the first few of each group, side by side; the name of a group opens all of it, and an item opens where it stands
   function columns(most) {
@@ -2111,7 +2115,7 @@ SCRIPT = r"""
     if (s && s.e) info += '<section><h2>Who has the last word</h2><p>' + esc(cap(s.e)) + '. ' + esc(s.y) + '</p></section>';
     info += '<section><h2>The file</h2><p>' + (p.f ? '<a href="' + esc(p.f) + '" target="_blank" rel="noopener">' + file + '</a>' : file) + '</p></section><section><h2>Something wrong or missing?</h2><p><button type="button" class="copy" data-copy="' + esc('About the page "' + p.t + '" (' + p.p + '): ') + '">' + I.copy + 'Copy a note for my AI helper</button></p></section>';
     var ride = beside.length > 1 && beside.length < 20 ? '<ol class="ride">' + beside.map(function (o) { return '<li><a' + to('p/' + o) + (o === k ? ' aria-current="page"' : '') + ' data-tip="' + esc(D.pages[o].t) + '" data-more="' + esc(D.pages[o].w) + '" aria-label="' + esc(D.pages[o].t) + '"><i></i></a></li>'; }).join('') + '</ol>' : '';
-    var trail = s ? [[s.t, 's/' + s.id]].concat(f ? [[f.t, 's/' + s.id + '/' + f.id]] : [], p.up ? [[D.pages[p.up].t, 'p/' + p.up]] : []) : p.z[1] === 'more' ? [['Records and sources', 'more']] : [['The project', 'now'], [p.z[0], p.z[1]]];
+    var trail = s ? [[s.t, 's/' + s.id]].concat(f ? [[f.t, 's/' + s.id + '/' + f.id]] : [], p.up ? [[D.pages[p.up].t, 'p/' + p.up]] : []) : p.z[1] === 'more' ? [['Records and sources', 'more']] : [['Where things stand', 'now'], [p.z[0], p.z[1]]];
     var facts = (p.b ? '<li>' + I.book + esc(p.b) + '</li>' : '') + (p.c ? '<li>' + I.clock + 'Changed ' + day(p.c) + '</li>' : '') + '';
     return '<header class="band' + (s ? '' : ' plain') + '" style="' + tint(s) + '">' + crumbs(trail.concat([[p.t]])) + ride + '<h1>' + esc(p.t) + '</h1>' + (p.w ? '<p class="what">' + esc(ended(p.w)) + '</p>' : '') + (facts ? '<ul class="facts">' + facts + '</ul>' : '') + '<div class="mark">' + I[s ? s.i : 'paper'] + '</div></header>' +
       '<div class="inner sheet" style="' + tint(s) + '">' + (parts.length > 1 ? '<details class="rest toc-top"><summary>' + I.fold + 'On this page</summary><ul>' + parts.join('') + '</ul></details>' : '') + '<article>' +
@@ -2151,14 +2155,14 @@ SCRIPT = r"""
   var ends = function (e) { return text(e.outerHTML.replace(/<(\/?)h3\b/g, '<$1h2').replace(/<(\/?)h4\b/g, '<$1h5')); };
   function project(id) {
     var g = PARTS.find(function (o) { return o.id === id; });
-    var tabs = '<nav class="tabs" aria-label="Parts of the project"><a' + to('now') + (g ? '' : ' aria-current="page"') + '>Overview</a>' + PARTS.map(function (o) { return '<a' + to(o.id) + (o === g ? ' aria-current="page"' : '') + '>' + esc(o.t) + (o.n ? '<b>' + o.n + '</b>' : '') + '</a>'; }).join('') + '</nav>';
+    var tabs = '<nav class="tabs" aria-label="Parts of where things stand"><a' + to('now') + (g ? '' : ' aria-current="page"') + '>Overview</a>' + PARTS.map(function (o) { return '<a' + to(o.id) + (o === g ? ' aria-current="page"' : '') + '>' + esc(o.t) + (o.n ? '<b>' + o.n + '</b>' : '') + '</a>'; }).join('') + '</nav>';
     var head = function (trail, title, what) { return '<header class="band plain">' + crumbs(trail) + '<h1>' + esc(title) + '</h1>' + (what ? '<p class="what">' + what + '</p>' : '') + tabs + '</header>'; };
     if (!g) {
-      var box = document.createElement('div'), past = one('#now .then'); box.innerHTML = '<div class="notes">' + all('#now .notes > section').map(ends).join('') + '</div>';
+      var box = document.createElement('div'), past = one('#now .then'); box.innerHTML = one('#now .notes').outerHTML;
       if (past) { box.prepend(past.cloneNode(true)); past = one('.past', box); whole(past).slice(8).forEach(function (li) { li.remove(); }); all('.rest', past).forEach(function (d) { d.remove(); }); past.insertAdjacentHTML('beforeend', '<p class="rest"><a' + to('now/changed') + '>All that changed</a></p>'); }
-      return head([['The project']], 'The project', one('.what', document.getElementById('now')).innerHTML) + '<div class="inner">' + (columns(5) || '<p class="what">Nothing has been written down about the work yet.</p>') + ends(box) + '</div>';
+      return head([['Where things stand']], 'Where things stand', one('.what', document.getElementById('now')).innerHTML) + '<div class="inner">' + (columns(5) || '<p class="what">Nothing has been written down about the work yet.</p>') + ends(box) + '</div>';
     }
-    return head([['The project', 'now'], [g.t]], g.t, esc(SAID[g.k])) + '<div class="inner">' + (g.n === null ? alone(g) : cards(g)) + '</div>';
+    return head([['Where things stand', 'now'], [g.t]], g.t, esc(SAID[g.k])) + '<div class="inner">' + (g.n === null ? alone(g) : cards(g)) + '</div>';
   }
   // all of one group: questions by who can answer them, decisions by month
   function cards(g) {
@@ -2183,11 +2187,21 @@ SCRIPT = r"""
     if (at.v === 'p') all('.prose', main).slice(0, 1).forEach(dress);
     if (at.v === 's') { var first = one('.rows li [data-peek]'); if (first) show(first.dataset.peek); each(); }
     if (at.v === 'home') fit();
-    list = one('.know'); list.scrollTop = was;
-    var here = list.querySelector('[aria-current]');
-    if (here && !keep) { var a = here.getBoundingClientRect(), b = list.getBoundingClientRect(); if (a.top < b.top || a.bottom > b.bottom) list.scrollTop += a.top - b.top - b.height / 3; }
-    document.title = (at.v === 'p' ? D.pages[at.k].t + ' · ' : at.v === 's' ? subject(at.s).t + ' · ' : at.v === 'now' ? (at.g ? PARTS.find(function (g) { return g.id === at.g; }).t : 'The project') + ' · ' : '') + D.name;
+    one('.know').scrollTop = was; if (!keep) toHere();
+    document.title = (at.v === 'p' ? D.pages[at.k].t + ' · ' : at.v === 's' ? subject(at.s).t + ' · ' : at.v === 'now' ? (at.g ? PARTS.find(function (g) { return g.id === at.g; }).t : 'Where things stand') + ' · ' : '') + D.name;
   }
+  function toHere() {
+    var list = one('.know'), here = list.querySelector('[aria-current]'); if (!here) return;
+    var a = here.getBoundingClientRect(), b = list.getBoundingClientRect(); if (a.top < b.top || a.bottom > b.bottom) list.scrollTop += a.top - b.top - b.height / 3;
+  }
+  // on a small screen the menu lies over the page, which waits behind it and keeps its place
+  function slide(yes) {
+    var d = one('.d'), bar = innerWidth - root.clientWidth; if (!d || d.classList.contains('open') === yes) return;
+    d.classList.toggle('open', yes); one('.menu').setAttribute('aria-expanded', String(yes)); all('.skip,.top,main').forEach(function (e) { e.inert = yes; });
+    root.style.overflow = yes ? 'hidden' : ''; document.body.style.paddingRight = yes && bar ? bar + 'px' : '';
+    if (yes) { toHere(); one('.shut').focus(); } else if (one('.side').contains(document.activeElement) || document.activeElement === document.body) one('.menu').focus();
+  }
+  matchMedia('(max-width:56rem)').addEventListener('change', function () { slide(false); });
   function menuOnly() { var was = one('.know').scrollTop, box = document.createElement('div'); box.innerHTML = nav(); one('.know').replaceWith(one('.know', box)); one('.know').scrollTop = was; }
   function jump(smooth) {
     var goal = at.part && all('main [data-id]').find(function (e) { return e.dataset.id === at.part; });
@@ -2197,7 +2211,7 @@ SCRIPT = r"""
     scrollTo({top: goal.getBoundingClientRect().top + scrollY - (innerWidth <= 896 ? 68 : 20), behavior: smooth ? 'smooth' : 'auto'});
   }
   function follow(route) {
-    var was = at; at = read(route);
+    var was = at; at = read(route); slide(false);
     if (was.v === 'p' && at.v === 'p' && was.k === at.k && at.part && one('main')) { jump(true); return; }
     reveal(); draw(); jump(); if (at.v === 'p') last = at.k;
   }
@@ -2218,6 +2232,7 @@ SCRIPT = r"""
   }
   document.addEventListener('click', function (event) {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (event.target.matches('.d.open')) { slide(false); return; }
     var spot = under(event), hit = event.target.closest('a[href^="#"],button'), d, value;
     if (spot) {
       event.preventDefault();
@@ -2235,7 +2250,7 @@ SCRIPT = r"""
     if (d.every) { open.clear(); mine.clear(); if (d.every === 'open') D.subjects.forEach(function (s) { open.add(s.id); s.folders.forEach(function (f) { open.add(s.id + '/' + f.id); }); }); menuOnly(); one('[data-every]').focus(); return; }
     if ('copy' in d) { copy(hit); return; }
     if ('skip' in d) { one('main').focus(); return; }
-    if (hit.classList.contains('menu')) { hit.setAttribute('aria-expanded', String(one('.d').classList.toggle('open'))); return; }
+    if (hit.matches('.menu,.shut')) { slide(hit.matches('.menu')); return; }
     if (hit.classList.contains('shade')) {
       value = root.classList.toggle('light');
       try { localStorage.setItem('kb-shade', value ? 'light' : 'dark'); } catch (problem) { /* it holds until the page is closed */ }
@@ -2388,7 +2403,7 @@ SCRIPT = r"""
     var top = goal.getBoundingClientRect().top; if (top > innerHeight * .7 || top < 0) scrollTo(0, top + scrollY - innerHeight * .3);
   }
   document.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape') { say(null); hint(); }
+    if (event.key === 'Escape') { say(null); hint(); if (event.target.id !== 'q' || !event.target.value) slide(false); }
     if (event.target.id !== 'q') return;
     if (event.key === 'Enter') { var a = one('.found a'); if (a) a.click(); }
     if (event.key === 'Escape') { event.target.value = ''; one('.found').hidden = true; }

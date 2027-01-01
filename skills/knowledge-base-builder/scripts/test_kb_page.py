@@ -339,6 +339,11 @@ class TheKnowledge(Base):
         self.assertEqual([entry["id"] for entry in data["ext"]], ["engineering-wiki", "door-sensors"])
         self.assertEqual((data["pages"]["technical/names"]["x"], data["pages"]["technical/names"]["l"]), (["engineering-wiki"], []))
 
+    def test_headings_are_lifted_once(self) -> None:
+        """Lifted twice, the headings inside Limits are as large as Limits itself and lose the space above them."""
+        self.assertNotIn(".map(ends)", kb_page.SCRIPT)
+        self.assertEqual(2, len(re.findall(r"\bends\(", kb_page.SCRIPT)))  # the overview, and a part on its own
+
     def test_headings_never_skip_a_level(self) -> None:
         write(self.root / "docs/technical/deep.md", page("Deep.", "# Deep\n\n## One\n\n### Two\n"))
         write(self.root / "plans/launch.md", "# Launch\n\nSoon.\n\n## Then\n")
@@ -520,6 +525,21 @@ class OnAWebsite(Base):
         self.assertEqual([path.name for path in (self.root.parent / "site").iterdir()], ["index.html"])
         return (self.root.parent / "site/index.html").read_text(encoding="utf-8")
 
+    def test_the_page_never_calls_it_a_project(self) -> None:
+        """A knowledge base may describe a team, a portfolio or a person."""
+        page = self.site(GITHUB_SERVER_URL="https://github.com", GITHUB_REPOSITORY="team/handbook", GITHUB_REF_NAME="main")
+        self.assertEqual([], re.findall(r"(?i)\b(?:the|this) project\b[^\n]{0,40}", re.sub(r"(?m)^\s*//.*$|/\*.*?\*/", "", page)))
+        self.assertIn("<h2>Where things stand</h2>", page)
+
+    def test_the_menu_of_a_small_screen_lies_over_the_page(self) -> None:
+        """The page stays where it is behind the menu, and every way out of the menu lets go of it again."""
+        small = re.search(r"@media\(max-width:56rem\)\{(.*?)\n@media", kb_page.STYLE, re.S).group(1)
+        self.assertIn("position:fixed;top:0;right:0", small)
+        self.assertNotIn(".d.open>main{display:none}", small)
+        script = kb_page.SCRIPT
+        for way in ("at = read(route); slide(false)", "matches('.d.open')) { slide(false)", "slide(hit.matches('.menu'))", "!event.target.value) slide(false)", "'change', function () { slide(false)"):
+            self.assertIn(way, script)
+
     def address(self, shown: str) -> str:
         return re.search(r'<p class="file">File: (?:<a href="([^"]*)")?', shown).group(1) or ""
 
@@ -589,8 +609,8 @@ class OnAWebsite(Base):
         git(self.root, "init", "-q", "-b", "main")
         commit(self.root, "2026-12-10")
         git(self.root, "remote", "add", "origin", "https://github.com/team/project.git")
-        self.assertIn('<a href="https://github.com/team/project" rel="noopener">The repository of this project</a>', self.site())
-        self.assertNotIn("The repository of this project", self.text())
+        self.assertIn('<a href="https://github.com/team/project" rel="noopener">The repository of this knowledge base</a>', self.site())
+        self.assertNotIn("The repository of this knowledge base", self.text())
 
     def test_a_link_out_of_the_project_is_not_followed(self) -> None:
         theirs = write(self.root.parent / "theirs.md", "Working plan, not current behaviour.\n\nTop secret words.\n")

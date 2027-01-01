@@ -66,6 +66,7 @@ Review project commands before running them. Only use `--run-generated` when you
 | A file is over a size limit; when to split, nest or fold back; settings in `kb.json` | [references/growth.md](references/growth.md) |
 | Add, change, move, split, merge or remove a page; open, hand off or close a plan; point to another knowledge base; put the page for people on a website; retire a project | [references/operations.md](references/operations.md) |
 | Where each tool looks for files; installing the owner's skills; agent memory | [references/tools-and-memory.md](references/tools-and-memory.md) |
+| The project runs or joins several systems: which one is right, what feeds what, what stays in a catalogue or a schema; something is renamed or replaced | [references/systems-and-data.md](references/systems-and-data.md) |
 | The project's product is itself a knowledge base or wiki | [references/product-kb.md](references/product-kb.md) |
 | Periodic review; when to revise this standard | [references/upkeep.md](references/upkeep.md) |
 

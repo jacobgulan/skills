@@ -23,7 +23,7 @@ Ask the owner when: the amount is disputed, or the charge is older than 90 days.
 
 ## Terms
 
-**Settled**: the provider has paid out. A captured charge is not settled.
+**Settled**: the provider has paid out. A captured charge is not settled. Source: owner, 2026-11-02.
 ```
 
 - **Every rule has an ID in its heading:** `R-` and two to four plain words, the subject first (`R-refund-approval`, `R-refund-limit`). Never the next number: two branches that both take it define two rules with one ID. A rule that already has a number keeps it, and one that has a name keeps that when its wording changes. Everything else cites the ID. The check fails when an ID is cited that no page defines, or defined twice, so a rule cannot be dropped while something depends on it.
@@ -33,7 +33,8 @@ Ask the owner when: the amount is disputed, or the charge is older than 90 days.
 - **Red line: yes** marks a rule that `AGENTS.md` repeats under its `Red lines` heading: the ID, then the `Rule:` line word for word. The check fails when the item is missing or differs.
 - **An agent records what the owner states, when they state it** ([owner.md](owner.md)). It never adds a rule they did not state, and never changes or removes one without their word. An agent that thinks a rule is wrong, or finds code that breaks one, reports it.
 - Only `Rule` and `Source` are required. Every line is the owner's, written no wider than they said it. Never write a `Why`, an `Example` or an `Ask the owner when` for them: where one is needed to apply the rule, ask; otherwise leave it out.
-- **Keep the page short enough to be obeyed:** limits only (what must or must not happen, who may, which word to use). What the product does otherwise goes on the page that describes it.
+- **Terms** holds only words that a capable newcomer would take another way and then get the work wrong: an everyday word used narrowly, one word for two things, two words for one thing, a name in the code that means something else to the owner. Say in a sentence or two what it is and what it is not, in alphabetical order. Leave out what a dictionary, a standard or the code already shows. The meaning is the owner's to settle: where the code or a colleague uses the word differently, ask. Name each word under "When you touch X" in `AGENTS.md`: an agent does not look up a word it thinks it knows. Past about ten, name the tasks that need them instead ("counting members, writing to staff") and give them a page of their own beside the rules, `terms.md`. After writing a meaning, search the knowledge base for the word: where a page plainly means something else by it, put another word there; where another owner means something else, keep both meanings and say whose each is. Where code or a query works the thing out, the formula stays there, and the page lists that file under `tracks`.
+- **Keep the page short enough to be obeyed:** besides Terms, limits only (what must or must not happen, who may, which word to use). What the product does otherwise goes on the page that describes it.
 - When a rule changes, remove an example that no longer fits, and update its line in `AGENTS.md` and every acceptance case that tests it in the same commit.
 - An ID is cited in plain text. Inside code formatting, a code example or a comment it counts as nothing.
 
