@@ -44,6 +44,8 @@ Raise the top three in the talk, each in a message of its own. Up to five more g
 
 **One question per message, about one thing,** in under 80 words; only the list you close with may be longer. React to what they said in a few words, as a person would; do not repeat it back or announce that you noted it. If they pass over part of what you asked, come back to it later in other words.
 
+**Ask it the way you would across a table:** one sentence that sets the scene, then a short question. It must be clear to someone who reads only that much: who does what, and when. Where "it" could be two things, above all the program and what comes out of it, say which. Not "Which mistake in a quote would make you stop using it that day?" but "A customer gets a quote that is 200 too low. Would you still let the next one go out unread?"
+
 **When a word could mean two things and the work depends on which,** theirs or one in the folder, ask with a case: "Someone signed up in March and never borrowed anything. Is that an active member?" Record the answer as a term ([rules-decisions-acceptance.md](rules-decisions-acceptance.md)).
 
 **When several systems hold or hand on the same things,** ask about a day they disagreed or one stopped: "The customer list says Harbour Road, the invoice says Mill Lane. Which do you believe?" "The order program is down. Who notices first, and what do they see?" Where the answers go: [systems-and-data.md](systems-and-data.md).
@@ -55,25 +57,25 @@ Raise the top three in the talk, each in a message of its own. Up to five more g
 **On either road, these come up before you close,** because missing them costs most:
 
 - whether anything has gone wrong with this before, if they or someone they know has done it. A blank is normal and never a cue to stop: go on with the next thing on your list.
-- about whatever in their own notes could hurt someone or is painful to people: "Your notes mention the accident. What should a helper know before touching that?" It never waits for later.
-- what a helper may do without them. Someone who knows the work well can say; ask plainly. Someone starting out cannot, and the careful answer is nearly always theirs too, so do not ask: say it in one line beside another question, and go on. "Until you say otherwise, nothing goes out, goes live or costs money without your yes." Where real people's details are involved, add that helpers work with made-up ones.
+- about whatever in their own notes could hurt someone or is painful to people: "Your notes mention the accident. What should I know about it before I start?" It never waits for later.
+- what a helper may do without them. Someone who knows the work well can say; ask plainly: "What can I go ahead and do without asking you?" Someone starting out cannot, and the careful answer is nearly always theirs too, so do not ask. Say it in one line when they mention sending, publishing or paying for something, or else in your closing message: "I won't send, publish or buy anything without asking you first." Where real people's details are involved, add that you work with made-up ones. Record it for every helper, not only for you.
 - how they like to work with a helper, if it will be with them for long: one question, about halfway, before they have to leave; about the moment that fits the work best. Something breaks (fix it, or explain it so they can?), a finished piece is long (all at once, or in parts?), or there are three ways to do it (all three, or your pick?). If they cannot say, choose for them and learn it as you work.
 
 #### They know it well
 
 They answer from experience: "we stopped doing that", "it happened once". Ask plainly and let them tell you.
 
-**Your next question, before any other, is about harm,** and about the whole project, not one part of it: "What has gone wrong before, or could go so wrong that you'd stop everything that day?" It is the answer that costs most to miss.
+**Your next question, before any other, is about harm,** and about the whole project, not one part of it: "What's the worst thing that has happened with this, or that you worry could?" It is the answer that costs most to miss.
 
 Then each of these comes up, in whatever order the talk takes, about something real in their project. Never read them out as a list:
 
 1. whether the thing in the folder that others will rely on most is still right, then whatever else in there may be old, undecided or off limits
-2. when it must be ready
+2. when it must be ready; where it is in use already: "Is anything coming up that it has to be ready for, like a busy month or someone new starting?"
 3. how much, how many or how long is allowed
 4. how they win people over and what others see or are told: this is where risky ideas surface
 5. words to use or avoid
 
-For every firm limit, ask the reason if they did not say it. For one about harm, also ask where it bends, before you leave the subject: "Is there a person, a day or an emergency where that's different?" Those are recorded hardest, so an exception you did not ask for stops someone who is allowed. Skip it only if they have ruled exceptions out. For a limit on money, dates or words, that question can wait under "To ask".
+For every firm limit, ask the reason if they did not say it. For one about harm, also ask where it bends, before you leave the subject: "Nobody under sixteen gets the big saw. Is there ever a time when you'd let someone younger use it?" Those are recorded hardest, so an exception you did not ask for stops someone who is allowed. Skip it only if they have ruled exceptions out. For a limit on money, dates or words, that question can wait under "To ask".
 
 Do not put invented cases to someone who has seen the real ones, unless two things they said cannot both hold or an answer could be read two ways. After two more follow-ups on a subject, go on; do not ask about a settled point again.
 
